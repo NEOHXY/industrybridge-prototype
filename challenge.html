@@ -38,6 +38,7 @@
 <script>
 const {call,param,$,esc,num,rm,split,ls}=IB;
 const CLIENT=!!param('ck');
+if(CLIENT){const a=document.createElement('a');a.href='https://www.appsheet.com/start/3c8d21c8-f397-42bd-965b-6777d2ea35f1';a.className='appback';a.textContent='← Back to AppSheet';a.style.cssText='margin-left:auto;color:#fff;text-decoration:none;font:600 .72rem var(--f-m);letter-spacing:.08em;border:1px solid #4a4c44;border-radius:999px;padding:5px 11px';const t=document.getElementById('tag');t.parentNode.insertBefore(a,t);t.style.marginLeft='0'}
 // Team field: press Tab while it is empty to fill in the suggested team (the grey hint); Tab again moves on.
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Tab'&&!e.shiftKey&&t&&t.id==='team'&&!t.value.trim()&&t.placeholder){e.preventDefault();t.value=t.placeholder;t.dispatchEvent(new Event('input',{bubbles:true}))}});
 const P=CLIENT?{ch:param('ch')||'',ck:param('ck')||''}:{inv:param('inv')||'',k:param('k')||''};

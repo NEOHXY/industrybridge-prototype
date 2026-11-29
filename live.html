@@ -27,6 +27,8 @@ body{min-height:100vh;display:flex;flex-direction:column;
 .live{display:inline-flex;align-items:center;gap:7px;font:600 11px var(--mono);letter-spacing:.14em;color:var(--lime);padding:4px 10px;border:1px solid rgba(184,224,90,.35);border-radius:999px}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 0 rgba(184,224,90,.6);animation:pulse 1.8s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(184,224,90,0)}100%{box-shadow:0 0 0 0 rgba(184,224,90,0)}}
+.appback{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;font:600 11px var(--mono);letter-spacing:.06em;color:var(--ink);text-decoration:none}.appback:hover,.appback:focus-visible{border-color:var(--lime);color:var(--lime);outline:none}
+.appback+.sync{margin-left:0}
 .sync{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;color:var(--mute)}
 .wrap{max-width:1480px;width:100%;margin:0 auto;padding:16px 20px 20px;display:grid;gap:14px;flex:1}
 /* header */
@@ -153,7 +155,7 @@ body{min-height:100vh;display:flex;flex-direction:column;
 </style>
 </head>
 <body>
-<div class="top"><div class="in"><a class="brand" href="index.html">IndustryBridge</a><span class="live"><i></i>LIVE</span><span class="sync">Synced with AppSheet</span></div></div>
+<div class="top"><div class="in"><a class="brand" href="index.html">IndustryBridge</a><span class="live"><i></i>LIVE</span><a class="appback" href="https://www.appsheet.com/start/3c8d21c8-f397-42bd-965b-6777d2ea35f1">&larr; Back to AppSheet</a><span class="sync">Synced with AppSheet</span></div></div>
 <main class="wrap">
   <div class="hd">
     <div><div class="id" id="cid">Challenge</div><h1 id="title">Connecting…</h1></div>
