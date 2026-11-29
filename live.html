@@ -120,6 +120,24 @@ body{min-height:100vh;display:flex;flex-direction:column;
 .ctl{display:flex;gap:8px;justify-content:flex-end}
 .ctl button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 12px;font:500 11px var(--mono);letter-spacing:.06em;background:transparent;color:var(--mute);border:1px solid var(--line2);border-radius:8px;cursor:pointer}
 .ctl button:hover,.ctl button:focus-visible{color:var(--ink);border-color:var(--lime);outline:none}
+/* client decision: pick → Guardian → Messenger (the invite step) */
+.dec{padding:6px 14px 12px}
+.dec .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.dec .stp{border:1px solid var(--line2);border-radius:9px;padding:8px 10px;font:500 10px var(--mono);letter-spacing:.06em;color:var(--faint);text-transform:uppercase}
+.dec .stp b{display:block;font:600 16px var(--mono);color:var(--mute);margin-bottom:4px;letter-spacing:0}
+.dec .stp.on{border-color:rgba(240,179,80,.45);color:var(--amber)}.dec .stp.on b{color:var(--amber)}
+.dec ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:5px}
+.dec li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px;animation:in .5s ease}
+.dec li i{font-style:normal;color:var(--amber)}
+.dec li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dec li em{font:600 9px var(--mono);font-style:normal;letter-spacing:.08em;padding:1px 5px;border-radius:3px;color:var(--amber);background:rgba(240,179,80,.1)}
+.dec li em.b{color:var(--lime);background:rgba(184,224,90,.1)}
+.dec .wait{margin:8px 0 0;font:500 11.5px var(--mono);color:var(--faint)}
+.row.pick{animation:pick 1.4s ease}
+@keyframes pick{0%{background:rgba(240,179,80,.28)}100%{background:transparent}}
+.empty b{color:var(--ink);font-weight:600}
+.empty .go{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 11px;border:1px solid rgba(184,224,90,.4);border-radius:8px;color:var(--lime);text-decoration:none}
+.empty .go:hover,.empty .go:focus-visible{background:rgba(184,224,90,.08);outline:none}
 @media (min-width:981px){
   .main{height:calc(100vh - 300px);min-height:470px}
   .net{height:100%;min-height:0}.cv{min-height:0}
@@ -160,6 +178,7 @@ body{min-height:100vh;display:flex;flex-direction:column;
       <section class="panel" id="win" hidden></section>
       <section class="panel" id="brief" hidden></section>
       <section class="panel list"><div class="ph"><b>Shortlist</b><em id="sN"></em></div><div class="short" id="short"><div class="empty">Waiting for Find solvers</div></div><div class="ready" id="ready" role="status"></div></section>
+      <section class="panel" id="dec" hidden aria-live="polite"><div class="ph"><b>Client decision</b><em>made in the app</em></div><div class="dec" id="decB"></div></section>
       <section class="panel"><div class="ph"><b>Agent trace</b><em>live</em></div><ol class="trace" id="runs"></ol></section>
       <div class="ctl"><button id="replay" type="button">↻ Replay</button><button id="fs" type="button">⛶ Full screen</button></div>
     </div>
@@ -171,6 +190,9 @@ const {call,param,$,esc,num,reduced}=IB;
 const C=param('ch')||'CH001';
 const STAGES=[['Brief',/brief/i],['Scout',/scout|search|finding|matching|running/i],['Shortlist',/shortlist/i],['Invite',/invit/i],['Bid',/receiv|negotiat|bid/i],['Engaged',/select|engag|project|won/i]];
 let POOL={experts:[],partners:[]},SEL=null,seenRuns=new Set(),candSig='',working=false,t0=0,read=0,pap=0,ptc=0,scanT=null,timerT=null,queue=[],firstLoad=true;
+// invite step: which invites we've already shown, and whether a replay owns the screen
+let invSeen=new Set(),firstExtras=true,replaying=false;
+const EXAMPLE=param('example')||'CH47b29';   // a challenge that went all the way (shortlist → invites → bid → project)
 
 /* ---------------- canvas network (organic drift, data particles, glowing links) ---------------- */
 const cv=$('cv'),ctx=cv.getContext('2d'),wrapEl=$('cvwrap');
@@ -267,8 +289,31 @@ function countUp(row){const b=row.querySelector('[data-score]'),bar=row.querySel
   requestAnimationFrame(()=>bar.style.width=Math.min(100,to)+'%');if(reduced()){b.textContent=to;return}
   let v=0;const st=Math.max(1,Math.round(to/18)),t=setInterval(()=>{v=Math.min(to,v+st);b.textContent=v;if(v>=to)clearInterval(t)},35)}
 function sortCands(cs){return cs.slice().sort((a,b)=>(a.solver_type===b.solver_type?0:a.solver_type==='Expert'?-1:1)||num(b.score)-num(a.score))}
+function emptyHTML(){
+  return `<div class="empty">Waiting for the client to tap <b>Find solvers</b> in the app.<br>This page then shows the agents reading profiles, ranking them, and the client’s invites, live.`+
+    (EXAMPLE!==C?`<br><a class="go" href="?ch=${encodeURIComponent(EXAMPLE)}&replay=1">▶ Watch a finished run (${esc(EXAMPLE)})</a>`:'')+'</div>';
+}
+/* Client decision panel: picked → Guardian → Messenger, then who was invited and who has bid */
+function renderDec(cs,inv,sent){
+  if(!cs.length){$('dec').hidden=true;return}
+  $('dec').hidden=false;
+  const n=cs.length,k=inv.length;
+  $('decB').innerHTML=`<div class="steps"><div class="stp ${k?'on':''}"><b>${k} / ${n}</b>Client picked</div><div class="stp ${sent?'on':''}"><b>${sent?'✓ '+k:'–'}</b>S3 Guardian</div><div class="stp ${sent?'on':''}"><b>${sent?'✉ '+k:'–'}</b>S2 Messenger</div></div>`+
+    (k?`<ul>${sortCands(inv).map(c=>`<li><i>✉</i><span>${esc(c.solver_name)}</span>${c.bid&&sent?'<em class="b">BID IN</em>':'<em>INVITED</em>'}</li>`).join('')}</ul>`
+      :'<p class="wait">AI shortlist ready. Waiting for the client to tap Invite in the app…</p>');
+}
+function flagRow(c,html,label){
+  const row=document.querySelector(`.row[data-cand="${CSS.escape(c.cand_id)}"]`);
+  if(row){const box=row.children[1];let f=box.querySelector('.flags');if(!f){f=document.createElement('div');f.className='flags';box.appendChild(f)}
+    f.innerHTML=html;row.classList.remove('pick');void row.offsetWidth;row.classList.add('pick')}
+  const n=byKey[c.solver_id]||byKey['n:'+c.solver_name];if(n){n.pick=1;n.hot=1;tag(n,label,c.solver_name)}
+}
+function flashInvites(list){
+  rail('invited');setState('ok','Client invited '+list.length);
+  sortCands(list).forEach((c,i)=>setTimeout(()=>flagRow(c,'<span class="inv">INVITED</span>'+(c.bid?'<span class="bid">BID IN</span>':''),'INVITED'),reduced()?0:i*700));
+}
 function showOld(cs){
-  $('short').innerHTML=cs.length?sortCands(cs).map((c,i)=>rowHTML(c,i,true)).join(''):'<div class="empty">Waiting for Find solvers</div>';
+  $('short').innerHTML=cs.length?sortCands(cs).map((c,i)=>rowHTML(c,i,true)).join(''):emptyHTML();
   $('sN').textContent=cs.length?cs.length+' · last run':'';
   nodes.forEach(n=>n.pick=0);cs.forEach(c=>{const n=byKey[c.solver_id]||byKey['n:'+c.solver_name];if(n)n.pick=.6});
 }
@@ -294,7 +339,13 @@ function rail(st){
   $('rail').innerHTML=STAGES.map(([n],i)=>`<div class="${i<idx?'done':i===idx?'now':''}">${n}</div>`).join('');
 }
 function extras(L){
+  if(replaying)return;   // the replay drives the screen until it ends
   const ch=L.challenge;rail(ch.status);
+  // the invite step: show the client's decision, and light up invites that just happened
+  const inv=L.cands.filter(c=>c.invited),fresh=inv.filter(c=>!invSeen.has(c.cand_id));
+  renderDec(L.cands,inv,inv.length>0);
+  if(!firstExtras&&fresh.length)flashInvites(fresh);
+  inv.forEach(c=>invSeen.add(c.cand_id));firstExtras=false;
   $('cBid').textContent=(L.bids&&L.bids.count)||0;$('cCtr').textContent=(L.bids&&L.bids.countered)||0;
   const b=$('brief');
   if(/brief/i.test(ch.status)||!L.cands.length){
@@ -323,7 +374,7 @@ async function tick(){
   if(firstLoad){
     firstLoad=false;candSig=sig;
     if(searching){working=true;startTimer();scan(true);setState('run','Agents working')}
-    else{showOld(L.cands);setState(L.cands.length?'ok':'',L.cands.length?(ch.status||'Shortlisted'):'Waiting');if(param('replay')==='1')replay(L.cands)}
+    else{showOld(L.cands);setState(L.cands.length?'ok':'',L.cands.length?(ch.status||'Shortlisted'):'Waiting');if(param('replay')==='1')setTimeout(replay,800)}
     return;
   }
   const scoutRun=newRuns.some(r=>/scoper|router|scout|matchmaker|R1|P1|S1/i.test(r.agent));
@@ -335,11 +386,35 @@ async function tick(){
     const wait=animateIn(L.cands);setTimeout(()=>finish(L.cands),wait);
   }
 }
-function replay(cs){
-  const go=list=>{$('ready').classList.remove('on');startTimer();working=true;setState('run','Agents working');read=pap=ptc=0;scan(true);
+/* Replay the whole story from the sheet: agents read → rank → client invites → Guardian + Messenger → bids → project */
+function replay(){
+  call('live',{ch:C}).then(L=>{
+    if(!L.cands.length){if(EXAMPLE!==C)location.href=`?ch=${encodeURIComponent(EXAMPLE)}&replay=1`;return}
+    queue.forEach(clearTimeout);queue=[];replaying=true;
+    const all=L.cands,plain=all.map(c=>Object.assign({},c,{invited:false,bid:false}));
+    $('ready').classList.remove('on');$('dec').hidden=true;$('win').hidden=true;$('brief').hidden=true;
+    startTimer();working=true;setState('run','Agents working');rail('scout');read=pap=ptc=0;scan(true);
     $('short').innerHTML='<div class="empty"><span class="spin"></span> Reading papers, grants, projects…</div>';nodes.forEach(n=>n.pick=0);
-    setTimeout(()=>{scan(false);setState('run','Ranking');const w=animateIn(list);setTimeout(()=>finish(list),w)},reduced()?0:6000)};
-  if(cs)go(cs);else call('live',{ch:C}).then(L=>go(L.cands)).catch(()=>{});
+    const R=reduced(),d=ms=>R?0:ms;
+    queue.push(setTimeout(()=>{
+      scan(false);setState('run','Ranking');rail('shortlist');
+      const w=animateIn(plain);
+      queue.push(setTimeout(()=>{finish(plain);stageInvite(all,L)},w));
+    },d(6000)));
+  }).catch(()=>{});
+}
+function stageInvite(all,L){
+  const inv=sortCands(all.filter(c=>c.invited)),R=reduced(),d=ms=>R?0:ms;
+  if(!inv.length){replaying=false;extras(L);return}
+  queue.push(setTimeout(()=>{rail('invited');setState('run','Client is choosing');renderDec(all,[],false)},d(1200)));
+  inv.forEach((c,i)=>queue.push(setTimeout(()=>{flagRow(c,'<span class="inv">INVITED</span>','INVITED');renderDec(all,inv.slice(0,i+1),false)},d(2200+i*900))));
+  let t=2200+inv.length*900+300;
+  queue.push(setTimeout(()=>{renderDec(all,inv,false);setState('run','S3 Guardian checking')},d(t)));
+  queue.push(setTimeout(()=>{renderDec(all,inv,true);setState('ok','Invites sent · '+inv.length)},d(t+=1300)));
+  const bids=inv.filter(c=>c.bid);
+  if(bids.length)queue.push(setTimeout(()=>{rail('bid');bids.forEach(c=>flagRow(c,'<span class="inv">INVITED</span><span class="bid">BID IN</span>','BID IN'));
+    $('cBid').textContent=(L.bids&&L.bids.count)||bids.length;setState('ok',bids.length+' bid in')},d(t+=1800)));
+  queue.push(setTimeout(()=>{replaying=false;extras(L);if(L.selected)setState('ok','Project started')},d(t+=2200)));   // hand back to live data (selected project, real stage)
 }
 $('replay').onclick=()=>replay();
 $('fs').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})};
