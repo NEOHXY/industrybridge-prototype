@@ -5931,7 +5931,7 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
     if(!d.ok)throw new Error(d.error||'engine error');
     const n=apply(d);if(!n)throw new Error('no students yet');
     badge.classList.add('ok');badge.innerHTML=`<i></i>Live from AppSheet · ${n} students`;
-  }).catch(e=>{badge.innerHTML='<i></i>Demo students · AppSheet sync unavailable';console.warn('Meetup Hall sync:',e.message)});
+  }).catch(e=>{badge.remove();console.warn('Meetup Hall sync:',e.message)});
 
   function apply(d){
     const me=q.get('me')||'';
