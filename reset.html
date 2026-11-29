@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reset demo · IndustryBridge</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d100c;color:#e9eee4;font:16px/1.55 Inter,"Segoe UI",Helvetica,Arial,sans-serif}
+  main{width:min(460px,calc(100% - 40px));padding:28px;border:1px solid #ffffff1f;border-radius:16px;background:#151a13}
+  .eyebrow{font:600 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#a7c96b;text-transform:uppercase}
+  h1{font-size:22px;margin:10px 0 8px}
+  p{margin:0 0 16px;color:#c3cbbd}
+  ul{margin:0 0 20px;padding-left:20px;color:#c3cbbd;font-size:14.5px}
+  button{font:600 15px/1 inherit;padding:12px 18px;border-radius:10px;border:0;background:#c8e88f;color:#121510;cursor:pointer}
+  button:disabled{opacity:.55;cursor:default}
+  #status{margin-top:16px;font-size:14.5px;min-height:22px}
+  .ok{color:#9be3a4}.bad{color:#ff9b8f}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Demo reset · <span id="ch">CH001</span></div>
+  <h1>Reset the demo challenge?</h1>
+  <p>This puts the challenge back to <b>Briefed</b>, ready for a fresh <b>Find solvers</b> run.</p>
+  <ul>
+    <li>Deletes its candidates, bids and counter-offers</li>
+    <li>Old invite links for it will say "Invitation not found"</li>
+    <li>The AI writes the brief again (about 15 seconds)</li>
+  </ul>
+  <button id="go" type="button">Reset now</button>
+  <div id="status" role="status" aria-live="polite"></div>
+</main>
+<script>
+  const API = (() => { try { return localStorage.getItem('ib-bridge-api'); } catch (e) { return null; } })()
+    || 'https://script.google.com/macros/s/AKfycbwJBZi2BdHdqgKZHU8Za8WcGeRW4sYEL27pDENgnPhOSNZLqHMOeTmI0690Nu9t_BhpUg/exec';
+  const q = new URLSearchParams(location.search), ch = q.get('ch') || 'CH001', k = q.get('k') || '';
+  const $ = id => document.getElementById(id), status = $('status');
+  $('ch').textContent = ch;
+  if (!k) { $('go').disabled = true; status.className = 'bad'; status.textContent = 'This reset link has no key. Open it from the Reset button in the IndustryBridge app.'; }
+  $('go').addEventListener('click', async () => {
+    $('go').disabled = true; status.className = ''; status.textContent = 'Resetting… the AI is rewriting the brief.';
+    try {
+      const r = await fetch(API + '?' + new URLSearchParams({ api: 'resetDemo', ch, k }));
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Reset failed.');
+      status.className = 'ok';
+      status.textContent = `Done (${j.time}). ${ch} is Briefed again. Go back to the app, Sync, then tap Find solvers.`;
+    } catch (e) {
+      status.className = 'bad'; status.textContent = e.message || 'Could not reach IndustryBridge.'; $('go').disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

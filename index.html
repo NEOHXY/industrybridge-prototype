@@ -5044,7 +5044,7 @@ SPR.you=SPRITES.you.src;
 const myCard={done:false,sp:'you',title:'Team lead',uni:'',bio:'',skills:[],need:[],gh:'',li:'',cv:false,hist:[['Retail AI Sprint','Finalist','Shelf-gap detector for corner shops'],['Campus Safety Hack','Joined','Night-walk buddy app']]};
 const HALL_SLOTS=[[30,50],[66,50],[86,54],[14,58],[46,56],[74,62],[22,68],[56,68],[90,68],[36,78],[70,78],[12,82],[50,88],[84,86],[40,64],[24,52],[60,76],[80,46]];
 HALL.forEach((h,i)=>{const [x,y]=HALL_SLOTS[i%HALL_SLOTS.length];hall.pos[h.n]={x:x+hash(h.n)%5,y:y+hash(h.n+'y')%5}});
-const spOf=n=>n==='me'||n==='Xin Yi Neoh'?myCard.sp:(HALL.find(h=>h.n===n)?.sp||'s0_01');
+const spOf=n=>n==='me'||n===PEOPLE.student.name?myCard.sp:(HALL.find(h=>h.n===n)?.sp||'s0_01');
 const sprImg=(n,cls='hp-sp')=>`<img class="${cls}" src="${SPR[spOf(n)]}" alt="">`;
 const hallAv=(n,size=36)=>`<span class="hspr" style="width:${size}px;height:${size}px"><img src="${SPR[spOf(n)]}" alt="" style="height:${Math.round(size*.9)}px"></span>`;
 document.getElementById('hall-stage').style.setProperty('--hall-bg',`url(${SPR.bg})`);
@@ -5083,7 +5083,7 @@ function renderHall(){
   $('#hud-req-n').textContent=pend||'';$('#hud-req-n').hidden=!pend;
   // drawer panels
   const xpMe=xpOf(myCard);
-  $('#hall-mine').innerHTML=`<button class="my-card pick" type="button" data-hp="me" style="border:0;padding:0">${hallAv('me',48)}<div><b>Xin Yi Neoh</b><small>${esc(myCard.title)}${myCard.uni?' · '+esc(myCard.uni):''}</small><small>Lv ${lvlOf(xpMe)} · ${myCard.hist.length} hackathons · ${xpMe.toLocaleString('en-MY')} XP</small></div></button>`
+  $('#hall-mine').innerHTML=`<button class="my-card pick" type="button" data-hp="me" style="border:0;padding:0">${hallAv('me',48)}<div><b>${esc(PEOPLE.student.name)}</b><small>${esc(myCard.title)}${myCard.uni?' · '+esc(myCard.uni):''}</small><small>Lv ${lvlOf(xpMe)} · ${myCard.hist.length} hackathons · ${xpMe.toLocaleString('en-MY')} XP</small></div></button>`
     +(myCard.done?`<div><small class="muted" style="font-size:12px">You bring</small><div class="chips-sm" style="margin-top:4px">${myCard.skills.map(x=>`<span>${x}</span>`).join('')}</div></div>
       <div><small class="muted" style="font-size:12px">You’re looking for</small><div class="chips-sm" style="margin-top:4px">${myCard.need.map(x=>`<span class="need">${x}</span>`).join('')}</div></div>`
     :`<p class="muted" style="font-size:13px;margin:0">Fill in your card so room hosts know what you’re good at.</p>`)
@@ -5178,7 +5178,7 @@ function openRoomRegister(id){
       <div class="gw-panel" style="display:grid;gap:12px;align-content:start">
         <div class="field"><label for="rr-name">Team name</label><input class="text-input" id="rr-name" maxlength="28" value="${esc(r.teamName||(r.host==='me'?'Team AI Forge':r.host+'’s team'))}"></div>
         <div><b style="font-size:13.5px">Members · ${r.members.length} of ${max}</b><p class="muted" style="font-size:12.5px;margin:2px 0 8px">Filled in from your room. Kick or invite in the room to change them.</p>
-          <div class="rr-list">${r.members.map(m=>`<div class="rr-m">${hallAv(m,40)}<div><b>${m==='me'?'Xin Yi Neoh (you)':m}</b><small>${esc(titleOf(m)||'Member')}${m===r.host?' · captain':''}</small></div><span class="rr-ok">${PI('check')}</span></div>`).join('')}</div></div>
+          <div class="rr-list">${r.members.map(m=>`<div class="rr-m">${hallAv(m,40)}<div><b>${m==='me'?esc(PEOPLE.student.name)+' (you)':m}</b><small>${esc(titleOf(m)||'Member')}${m===r.host?' · captain':''}</small></div><span class="rr-ok">${PI('check')}</span></div>`).join('')}</div></div>
       </div>
       <aside class="gw-panel rv-side">
         <div class="room-ev">${roomEvLogo(r)}<div><b>${p.title}</b><small>${p.kind} · ${p.format}</small></div></div>
@@ -5231,7 +5231,7 @@ function openRoomBoard(keep){
         <div class="rb-pager"><button class="btn ghost sm" type="button" data-rb-page="-1" ${hall.page?'':'disabled'}>${PI('chev-left')}Prev</button><span>Page ${hall.page+1} / ${pages}</span><button class="btn ghost sm" type="button" data-rb-page="1" ${hall.page<pages-1?'':'disabled'}>Next${PI('chev-right')}</button></div>
       </div>
       <aside class="rb-right">
-        <div class="gw-panel rb-me">${hallAv('me',56)}<div><b>Xin Yi Neoh</b><small>${esc(myCard.title)}</small><small>Lv ${lvlOf(xpMe)} · ${xpMe.toLocaleString('en-MY')} XP</small><button class="link-btn" type="button" data-title-edit style="padding:2px 0;font-size:12px">${PI('edit')}Change title</button></div></div>
+        <div class="gw-panel rb-me">${hallAv('me',56)}<div><b>${esc(PEOPLE.student.name)}</b><small>${esc(myCard.title)}</small><small>Lv ${lvlOf(xpMe)} · ${xpMe.toLocaleString('en-MY')} XP</small><button class="link-btn" type="button" data-title-edit style="padding:2px 0;font-size:12px">${PI('edit')}Change title</button></div></div>
         <div class="gw-panel rb-online"><b class="rb-h">Online now</b><div class="rb-ol">${inHall().map(h=>`<button type="button" data-hp="${h.n}">${hallAv(h.n,24)}<span>${h.n}</span><small>${esc(h.title)}</small></button>`).join('')}</div></div>
       </aside>
       <div class="rb-chat gw-panel"><div class="rb-log" id="rb-log">${hall.chat.map(([n,t])=>`<p><b>${esc(nameOf(n))}:</b> ${esc(t)}</p>`).join('')}</div>
@@ -5329,7 +5329,7 @@ function hallBubble(name,text){
 }
 /* Portfolio card, used for everyone including you */
 function portfolioHTML(h,isMe){
-  const xp=xpOf(h),fin=h.hist.filter(x=>x[1]!=='Joined').length,wins=h.hist.filter(x=>x[1]==='Winner').length,name=isMe?'Xin Yi Neoh':h.n;
+  const xp=xpOf(h),fin=h.hist.filter(x=>x[1]!=='Joined').length,wins=h.hist.filter(x=>x[1]==='Winner').length,name=isMe?PEOPLE.student.name:h.n;
   const links=isMe?[myCard.gh&&'GitHub',myCard.li&&'LinkedIn'].filter(Boolean):h.links;
   return `<div class="hc-top" style="background:linear-gradient(#eef1e8,#dfe6d3)">${sprImg(isMe?'me':h.n,'')}</div>
     <div><span class="hc-title">${esc(h.title)}</span><h2 id="modal-title" style="margin-top:8px">${name}</h2><div class="muted" style="font-size:13px">${esc(h.uni)} · ${isMe?'Your card, as others see it':h.status==='solo'?'Looking for a team':`On ${h.team}`}</div></div>
@@ -5901,5 +5901,90 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
     if(k>=0){ const im=pp[k]; cx.drawImage(im,x+PPB.x0*w,y+(1-PPB.y1)*h,im.naturalWidth*s,im.naturalHeight*s); }
   }
   requestAnimationFrame(tick);
+})();
+</script>
+<script>
+/* ===== Meetup-only mode (meetup.html opens index.html?meetup=1) =====
+   Shows only the Meetup Hall, no top bar. Students come live from the AppSheet Members table
+   (Apps Script engine, ?api=hall: Members + Hall_Record + Rooms, no emails). ?me=<member_id> makes that student "you".
+   If the engine can't be reached, the built-in demo students stay. */
+(function(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('meetup')!=='1')return;
+  const root=document.documentElement;root.classList.add('meetup-only');
+  const st=document.createElement('style');
+  st.textContent='.meetup-only{--tb:0px!important}.meetup-only .topbar,.meetup-only [data-hud-exit]{display:none!important}'
+    +'.meetup-sync{position:absolute;top:16px;left:16px;z-index:130;padding:6px 14px;border-radius:999px;background:rgba(22,32,24,.88);color:#e8f3d8;font:600 12px/1.3 Inter,system-ui,sans-serif;border:1px solid #ffffff30;pointer-events:none;white-space:nowrap}'
+    +'.meetup-sync i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#f2c94c;margin-right:7px;vertical-align:1px}.meetup-sync.ok i{background:#7bd88f}';
+  document.head.appendChild(st);
+  // be a student here without changing the role saved for the full prototype
+  let prev=null;try{prev=localStorage.getItem('ib-role')}catch(e){}
+  setRole('student');
+  try{prev?localStorage.setItem('ib-role',prev):localStorage.removeItem('ib-role')}catch(e){}
+  addEventListener('hashchange',()=>{if(location.hash!=='#hall')go('hall')});
+  go('hall');
+  const badge=document.createElement('div');badge.className='meetup-sync';badge.innerHTML='<i></i>Syncing students from AppSheet…';
+  $('#hall-stage').appendChild(badge);
+  let api=null;try{api=localStorage.getItem('ib-bridge-api')}catch(e){}
+  api=api||'https://script.google.com/macros/s/AKfycbwJBZi2BdHdqgKZHU8Za8WcGeRW4sYEL27pDENgnPhOSNZLqHMOeTmI0690Nu9t_BhpUg/exec';
+  fetch(api+'?api=hall').then(r=>r.json()).then(d=>{
+    if(!d.ok)throw new Error(d.error||'engine error');
+    const n=apply(d);if(!n)throw new Error('no students yet');
+    badge.classList.add('ok');badge.innerHTML=`<i></i>Live from AppSheet · ${n} students`;
+  }).catch(e=>{badge.innerHTML='<i></i>Demo students · AppSheet sync unavailable';console.warn('Meetup Hall sync:',e.message)});
+
+  function apply(d){
+    const me=q.get('me')||'';
+    const res=r=>/win/i.test(r)?'Winner':/final/i.test(r)?'Finalist':'Joined';
+    const sps=[...new Set(HALL.map(h=>h.sp))];
+    const evIds=hallEvents().map(p=>p.id);
+    const idName={},taken=new Set();let mine=null;
+    const people=[];
+    d.members.forEach(m=>{
+      if(me&&m.id===me){mine=m;return}
+      if(people.length>=24)return;
+      let n=m.name;for(let k=2;taken.has(n);k++)n=m.name+' '+k;
+      taken.add(n);idName[m.id]=n;
+      const L=m.links||{};
+      people.push({n,id:m.id,sp:sps[(people.length+7)%sps.length],uni:m.uni||'',title:m.title||m.role||'Student',
+        bio:m.bio||'',skills:m.skills||[],need:m.need||[],status:m.team?'team':'solo',team:m.team||undefined,ev:evIds.slice(),
+        hist:(m.hist||[]).map(([a,b,c])=>[a||'Hackathon',res(b),c||'']),
+        links:[L.github&&'GitHub',L.linkedin&&'LinkedIn',L.portfolio&&'Portfolio'].filter(Boolean),cv:false});
+    });
+    if(!people.length&&!mine)return 0;
+    if(mine){
+      idName[mine.id]='me';
+      PEOPLE.student.name=mine.name;
+      Object.assign(myCard,{title:mine.title||mine.role||'Student',uni:mine.uni||'',bio:mine.bio||'',skills:mine.skills||[],need:mine.need||[],
+        hist:(mine.hist||[]).map(([a,b,c])=>[a||'Hackathon',res(b),c||''])});
+      myCard.done=!!(myCard.skills.length&&myCard.need.length);
+    }
+    // rooms: AppSheet rooms if there are any, otherwise the demo rooms re-cast with the real students
+    const proto=HALL.map(h=>h.n),cast={};proto.forEach((n,i)=>{if(people[i])cast[n]=people[i].n});
+    const live=(d.rooms||[]).filter(r=>r.host||r.members.length);
+    if(live.length){
+      hall.rooms=live.map((r,i)=>{
+        const p=ALL.find(x=>evIds.includes(x.id)&&r.program&&(x.title.toLowerCase()===r.program.toLowerCase()||r.program.toLowerCase().includes(x.title.toLowerCase())));
+        const ms=r.members.filter(x=>!/declin|reject|left|remov|pending|request|invit/i.test(x.state)).map(x=>idName[x.id]).filter(Boolean);
+        const host=idName[r.host]||ms[0];
+        if(host&&!ms.includes(host))ms.unshift(host);
+        return {id:i+1,ev:p?p.id:evIds[i%evIds.length],host,members:ms,desc:r.desc||'Looking for teammates.',need:r.need||[]};
+      }).filter(r=>r.host);
+    }else{
+      hall.rooms=hall.rooms.map(r=>({...r,host:cast[r.host],members:r.members.map(n=>n==='me'?n:cast[n]).filter(Boolean)})).filter(r=>r.host);
+    }
+    hall.nextRoom=hall.rooms.length+1;
+    hall.chat=hall.chat.map(([n,t])=>[cast[n],t]).filter(x=>x[0]);
+    hall.incoming=hall.incoming.map(x=>({...x,n:cast[x.n]})).filter(x=>x.n);
+    HALL.splice(0,HALL.length,...people);
+    Object.keys(HALL_HI).forEach(k=>delete HALL_HI[k]);
+    hall.pos={};hall.gone=new Set();
+    HALL.forEach((h,i)=>{
+      const [x,y]=HALL_SLOTS[i%HALL_SLOTS.length];hall.pos[h.n]={x:x+hash(h.n)%5,y:y+hash(h.n+'y')%5};
+      HALL_HI[h.n]=`Hi, I'm ${h.n.split(' ')[0]}!`+(h.need.length?` Looking for ${h.need[0]}.`:'');
+    });
+    if(document.body.dataset.view==='hall')renderHall();
+    return HALL.length+(mine?1:0);
+  }
 })();
 </script>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meetup Hall · IndustryBridge</title>
+<meta name="description" content="IndustryBridge Meetup Hall: find hackathon teammates. Students are synced from the IndustryBridge app.">
+<style>
+  html,body{margin:0;height:100%;background:#1b2215;overflow:hidden}
+  iframe{display:block;border:0;width:100%;height:100%}
+</style>
+</head>
+<body>
+<!-- Only the Meetup Hall. It runs the prototype in meetup-only mode (index.html?meetup=1), which loads students
+     live from the AppSheet Members table. Pass ?me=<member_id> to enter as that student (the AppSheet button does this). -->
+<iframe id="hall" title="IndustryBridge Meetup Hall" allow="clipboard-write"></iframe>
+<script>
+  const q = new URLSearchParams(location.search);
+  q.set('meetup', '1');
+  document.getElementById('hall').src = 'index.html?' + q.toString() + '#hall';
+</script>
+</body>
+</html>
