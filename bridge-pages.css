@@ -20,9 +20,9 @@ a{color:inherit}
 h1,h2,h3{font-family:var(--f-d);letter-spacing:-.025em;text-wrap:balance}
 .top{background:#0b0b0a;color:#f4f5f3;padding:14px max(18px,env(safe-area-inset-left)) 14px max(18px,env(safe-area-inset-right))}
 .top .in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.brand{font:700 1.08rem var(--f-d);letter-spacing:-.02em;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
-.brand b{color:var(--moss-pale)}
-.brand::before{content:"";width:22px;height:12px;border:2.5px solid #f4f5f3;border-bottom:0;border-radius:12px 12px 0 0}
+.brand{font:600 22px/1 var(--f-d);letter-spacing:-.055em;text-decoration:none;display:inline-flex;align-items:center;gap:8px;color:#fff}
+.brand b{color:inherit;font-weight:inherit}
+.brand::before{content:"";flex:none;width:24px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 17c3-6.5 7-9.5 10-9.5s7 3 10 9.5'/%3E%3Cpath d='M6.5 16.5v-4M10 16.5V10M14 16.5V10M17.5 16.5v-4'/%3E%3C/svg%3E") center/contain no-repeat}
 .top .tag{margin-left:auto;font:600 .68rem var(--f-m);letter-spacing:.12em;text-transform:uppercase;color:#bfc1b8;border:1px solid #34362f;border-radius:999px;padding:4px 10px}
 .wrap{max-width:1080px;margin:0 auto;padding:26px max(18px,env(safe-area-inset-left)) 72px max(18px,env(safe-area-inset-right))}
 .eyebrow{font:600 .7rem var(--f-m);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
