@@ -129,6 +129,28 @@
           bids: { count: live.length, countered: d.proposals.filter(x => this.counterOpen(x)).length },
           selected: sel ? { cand_id: sel.cand_id, solver_name: sel.solver_name, milestones: { text: ch.milestones } } : null });
       }
+      if (a === 'clientBids' || a === 'clientCounter' || a === 'clientAccept') {
+        if (p.ck !== 'demo') throw new Error('This client link is not valid.');
+        const c = d.challenges[0];
+        if (a === 'clientCounter') {
+          const pr = d.proposals.find(x => x.proposal_id === p.proposal_id);
+          if (!pr || this.decision(c, pr)) throw new Error('This bid is already decided.');
+          Object.assign(pr, { counter_price: num(p.counter_price) || '', counter_terms: p.counter_terms || '', counter_note: p.counter_note || '', counter_status: 'Pending' });
+          c.status = 'Negotiating'; this.save(d); return out;
+        }
+        if (a === 'clientAccept') {
+          const pr = d.proposals.find(x => x.proposal_id === p.proposal_id);
+          if (!pr) throw new Error('Bid not found.');
+          d.proposals.forEach(x => { if (x === pr) { x.status = 'Selected'; } else if (!/withdrawn/i.test(x.status)) x.status = 'Not selected'; x.decided_at = this.now(); });
+          c.selected_proposal = pr.proposal_id; c.status = 'Engaged';
+          c.milestones = 'Week 1–2: collect and label 5,000 line images; Week 3–8: train and validate the defect model on site data; Week 9–12: inline camera pilot at the end-of-line station; Week ' + (pr.weeks || 14) + ': accuracy report and handover';
+          this.save(d); return out;
+        }
+        const sel = d.proposals.find(x => this.decision(c, x) === 'selected');
+        return Object.assign(out, { challenge: Object.assign({}, c), bids: d.proposals.map(x => Object.assign({}, x, {
+            match: (d.cands.find(k => k.cand_id === x.cand_id) || {}).score, counterOpen: this.counterOpen(x), decision: this.decision(c, x) })),
+          engagement: sel ? { solver_name: sel.solver_name, start_date: this.now().slice(0, 10), end_date: '2027-03-31', milestones: c.milestones, agreement_type: sel.solver_type === 'Partner' ? 'Service agreement' : 'Contract research' } : null });
+      }
       if (a === 'pool' || a === 'profile' || a === 'claim' || a === 'saveProfile') return this.profileish(a, p, d, out);
       throw new Error('Not available in demo mode.');
     },
