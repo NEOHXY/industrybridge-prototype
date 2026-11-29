@@ -896,11 +896,11 @@ nav.dark .p-launch .d::after{background:#fff}
 
     // positions
     nodes.forEach(function(n){
-      var hx=cx+n.u*RX+Math.sin(now*.0011+n.ph)*2.2*still, hy=cy+n.v*RY+Math.cos(now*.0009+n.ph)*2.2*still;
+      var hx=cx+n.u*RX+(Math.sin(now*.00045*(.7+n.jit)+n.ph)*7+Math.sin(now*.0013+n.ph*2.3)*2.4)*still, hy=cy+n.v*RY+(Math.cos(now*.00037*(.7+n.jit)+n.ph*1.3)*6+Math.cos(now*.0011+n.ph*1.9)*2.4)*still;
       if(!n.ang) n.ang=n.rank>=0&&n.rank<8?-1.2+n.rank*.785:(Math.atan2(cy+n.v*RY-Py,cx+n.u*RX-Px)||.001);
       var dist=n.rank>=0?.36+n.rank*.012+n.jit*.04:.7+(1-n.sim)*.18+n.jit*.2;
       if(n.rank>=0&&n.rank<8) dist=lerp(dist,.32+n.rank*.014,pCut); else if(n.rank>=8) dist=lerp(dist,.66,pCut);
-      var ex=Px+Math.cos(n.ang)*dist*RR*1.25+Math.sin(now*.0011+n.ph)*1.6*still, ey=Py+Math.sin(n.ang)*dist*RR+Math.cos(now*.0009+n.ph)*1.6*still;
+      var ex=Px+Math.cos(n.ang)*dist*RR*1.25+(Math.sin(now*.00045*(.7+n.jit)+n.ph)*7+Math.sin(now*.0013+n.ph*2.3)*2.4)*.6*still, ey=Py+Math.sin(n.ang)*dist*RR+(Math.cos(now*.00037*(.7+n.jit)+n.ph*1.3)*6+Math.cos(now*.0011+n.ph*1.9)*2.4)*.6*still;
       n.x=lerp(hx,ex,pEmb); n.y=lerp(hy,ey,pEmb); n.bx=n.x; n.by=n.y;
       if(n.rank>=0&&n.rank<4&&t>=T[5]){
         var st0=T[5]+n.rank*450, p=ease(cl((t-st0)/900)), tg=rel(cards[n.rank],'l');
@@ -961,7 +961,7 @@ nav.dark .p-launch .d::after{background:#fff}
         var a=(n.rank<8?.45:.45*(1-pCut))*pFil; if(a<.01) return;
         var mx=(n.x+Px)/2+(n.y-Py)*.18, my=(n.y+Py)/2-(n.x-Px)*.18;
         ctx.strokeStyle=rgba(MOSS2,a*.7);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Px,Py);ctx.quadraticCurveTo(mx,my,n.x,n.y);ctx.stroke();
-        if(t>=T[3]&&t<CUT+900){var ph=((now*.0009)+n.rank*.137)%1,u=1-ph;ctx.fillStyle=rgba(GLOW,a*1.8);ctx.beginPath();ctx.arc((1-u)*(1-u)*Px+2*(1-u)*u*mx+u*u*n.x,(1-u)*(1-u)*Py+2*(1-u)*u*my+u*u*n.y,2,0,6.2832);ctx.fill();}
+        if(t>=T[3]&&(t<CUT+900||(t>=END&&n.rank<8&&!reduce))){var ph=((now*.0009)+n.rank*.137)%1,u=1-ph;ctx.fillStyle=rgba(GLOW,a*1.8);ctx.beginPath();ctx.arc((1-u)*(1-u)*Px+2*(1-u)*u*mx+u*u*n.x,(1-u)*(1-u)*Py+2*(1-u)*u*my+u*u*n.y,2,0,6.2832);ctx.fill();}
       });
     }
 
@@ -1231,13 +1231,13 @@ nav.dark .p-launch .d::after{background:#fff}
 
     // positions
     nodes.forEach(function(n,k){
-      var hx=CX+n.u*CR+Math.sin(now*.0011+n.ph)*2*still, hy=CY+n.v*CR+Math.cos(now*.0009+n.ph)*2*still;
+      var hx=CX+n.u*CR+(Math.sin(now*.00045*(.7+(n.ph*7)%1*.8)+n.ph)*7+Math.sin(now*.0013+n.ph*2.3)*2.4)*still, hy=CY+n.v*CR+(Math.cos(now*.00037*(.7+(n.ph*7)%1*.8)+n.ph*1.3)*6+Math.cos(now*.0011+n.ph*1.9)*2.4)*still;
       var x=hx,y=hy,a=t>=n.hit?1:0;
       if(t>=n.gate-600){
         var p=ease(cl((t-(n.gate-600))/600)), gy=CY+n.v*CR*.9;
         x=lerp(hx,Gx,p); y=lerp(hy,gy,p);
         if(t>=n.gate){
-          if(n.ok){var q=ease(cl((t-n.gate)/700)), vy=vTop+n.rank*vGap+Math.sin(now*.001+n.ph)*1.5*still;x=lerp(Gx,VX,q);y=lerp(gy,vy,q);}
+          if(n.ok){var q=ease(cl((t-n.gate)/700)), vy=vTop+n.rank*vGap+Math.sin(now*.0007+n.ph)*3*still;x=lerp(Gx,VX,q);y=lerp(gy,vy,q);}
           else {var f=cl((t-n.gate)/900);x=Gx-10-f*40+n.fx*f;y=gy+f*f*90;a=1-f;}
         }
       }
@@ -1543,7 +1543,7 @@ nav.dark .p-launch .d::after{background:#fff}
     // teams
     teams.forEach(function(tm,k){
       if(t<tm.join-700) return;
-      var u=UC[tm.uni], hx=(u[0]+tm.ju)*W+Math.sin(now*.001+tm.ph)*2*still, hy=(u[1]+tm.jv)*H+Math.cos(now*.0009+tm.ph)*2*still;
+      var u=UC[tm.uni], hx=(u[0]+tm.ju)*W+(Math.sin(now*.00045*(.7+(tm.ph*7)%1*.8)+tm.ph)*7+Math.sin(now*.0013+tm.ph*2.3)*2.4)*still, hy=(u[1]+tm.jv)*H+(Math.cos(now*.00037*(.7+(tm.ph*7)%1*.8)+tm.ph*1.3)*6+Math.cos(now*.0011+tm.ph*1.9)*2.4)*still;
       var pj=ease(cl((t-(tm.join-700))/700)), x=lerp(W+20,hx,pj), y=lerp(hy+40,hy,pj), r=3+tm.m*.9;
       var judged=t>=T[5], top=tm.rank>=0, fade=judged&&!top?1-cl((t-T[5])/800)*.75:1;
       tm.bx=x;tm.by=y;
