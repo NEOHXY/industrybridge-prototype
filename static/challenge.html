@@ -38,6 +38,8 @@
 <script>
 const {call,param,$,esc,num,rm,split,ls}=IB;
 const CLIENT=!!param('ck');
+// Team field: press Tab while it is empty to fill in the suggested team (the grey hint); Tab again moves on.
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Tab'&&!e.shiftKey&&t&&t.id==='team'&&!t.value.trim()&&t.placeholder){e.preventDefault();t.value=t.placeholder;t.dispatchEvent(new Event('input',{bubbles:true}))}});
 const P=CLIENT?{ch:param('ch')||'',ck:param('ck')||''}:{inv:param('inv')||'',k:param('k')||''};
 if(!CLIENT&&param('ch'))P.ch=param('ch');
 let D=null, view='open', poll=null, lastSig='';
