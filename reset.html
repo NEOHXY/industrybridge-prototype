@@ -48,9 +48,28 @@
       status.className = 'ok';
       status.textContent = `Done (${j.time}). ${ch} is Briefed again. Go back to the app, Sync, then tap Find solvers.`;
     } catch (e) {
-      status.className = 'bad'; status.textContent = e.message || 'Could not reach IndustryBridge.'; $('go').disabled = false;
+      // The reset often finishes on the server even when the browser loses the long reply ("Failed to fetch").
+      // So check the challenge itself before calling it an error.
+      status.textContent = 'Checking the result…';
+      if (await resetLooksDone()) {
+        status.className = 'ok';
+        status.textContent = `Done. ${ch} is Briefed again with no candidates. Go back to the app, Sync, then tap Find solvers.`;
+      } else {
+        status.className = 'bad'; status.textContent = (e.message || 'Could not reach IndustryBridge.') + ' Wait a minute and try again.'; $('go').disabled = false;
+      }
     }
   });
+  async function resetLooksDone() {
+    for (let i = 0; i < 6; i++) {
+      try {
+        const j = await (await fetch(API + '?' + new URLSearchParams({ api: 'live', ch }))).json();
+        const st = (j.challenge || {}).status;
+        if (j.ok && /briefed/i.test(st || '') && !(j.cands || []).length) return true;
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 5000));
+    }
+    return false;
+  }
 </script>
 </body>
 </html>
