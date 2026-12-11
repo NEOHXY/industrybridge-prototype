@@ -47,7 +47,7 @@ jobs:
       - name: Deploy every function in supabase/functions
         env:
           # Called by pg_cron / with x-worker-secret, not by a logged-in user: no JWT check.
-          NO_JWT: "jobs-worker llm-ping"
+          NO_JWT: "jobs-worker llm-ping notify"
         run: |
           for d in supabase/functions/*/; do
             f=$(basename "$d")
