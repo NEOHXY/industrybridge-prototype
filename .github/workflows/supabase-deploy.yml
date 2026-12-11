@@ -1,12 +1,13 @@
-# Deploy migrations + Edge Functions to Supabase, then test every AI provider (T0.4 / #4).
+# Deploy Edge Functions to Supabase, then test every AI provider (T0.4 / #4).
+# Migrations are NOT pushed here: the team runs them in the SQL Editor (no version history in the project).
 # Needs repo secrets: SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens),
-# SUPABASE_DB_PASSWORD (project database password), WORKER_SECRET (same value as the Supabase secret).
+# WORKER_SECRET (same value as the Supabase secret).
 name: Supabase deploy
 
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/**", "supabase/functions/**"]
+    paths: ["supabase/functions/**"]
   workflow_dispatch:
     inputs:
       send_test_email:
@@ -44,13 +45,10 @@ jobs:
     timeout-minutes: 15
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with: { version: latest }
-      - run: supabase link --project-ref "$PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
-      - run: supabase db push -p "$SUPABASE_DB_PASSWORD"
       - run: |
           supabase functions deploy jobs-worker --no-verify-jwt --project-ref "$PROJECT_REF"
           supabase functions deploy llm-ping --no-verify-jwt --project-ref "$PROJECT_REF"

@@ -19,7 +19,9 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 
 ## Deploy and run
 
-Automatic: `.github/workflows/supabase-deploy.yml` tests, pushes migrations, deploys both functions and runs llm-ping on every push to main that touches `supabase/` (repo secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `WORKER_SECRET`). By hand:
+Migrations: run the new files in the SQL Editor, in number order (the team does not use `db push`).
+
+Automatic: `.github/workflows/supabase-deploy.yml` tests, deploys both functions and runs llm-ping on every push to main that touches `supabase/functions/` (repo secrets `SUPABASE_ACCESS_TOKEN`, `WORKER_SECRET`). By hand:
 
 ```sh
 supabase functions deploy jobs-worker --no-verify-jwt
