@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screen list and sketches · IndustryBridge</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="bridge-pages.css">
+<style>
+/* Sketch-only styles. Tokens come from bridge-pages.css, so light and dark mode match the product pages. */
+.toc{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 0}
+.toc a{text-decoration:none}
+section.part{margin-top:44px}
+.part>h2{font-size:1.45rem;margin:.3rem 0 .4rem}
+.lead{max-width:760px;color:var(--body-2)}
+.tbl{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow)}
+table.sl{width:100%;border-collapse:collapse;font-size:.86rem;min-width:820px}
+table.sl th{font:600 .64rem var(--f-m);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--soft)}
+table.sl td{padding:9px 12px;border-top:1px solid var(--line);vertical-align:top}
+table.sl tr.grp td{background:var(--soft);font:600 .7rem var(--f-m);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);border-top:1px solid var(--line)}
+table.sl tr.isnew td:first-child,table.sl tr.isnew td:nth-child(2){font-weight:600}
+table.sl code,.code{font:500 .76rem var(--f-m);background:var(--soft);padding:1px 5px;border-radius:5px;white-space:nowrap}
+.id{font:600 .72rem var(--f-m);color:var(--muted)}
+.tk{display:inline-block;font:600 .72rem var(--f-m);text-decoration:none;color:var(--lime);border:1px solid var(--limebg);background:var(--limebg);border-radius:6px;padding:1px 6px;margin:0 3px 3px 0;white-space:nowrap}
+.tk.out{color:var(--open);background:var(--openbg);border-color:transparent}
+.tk.gap{color:var(--red);background:var(--redbg);border-color:transparent}
+.new{font:700 .58rem var(--f-m);letter-spacing:.1em;background:var(--open);color:#fff;border-radius:5px;padding:2px 5px;vertical-align:2px;margin-left:4px}
+.st{font:600 .72rem var(--f-b);white-space:nowrap}.st.y{color:var(--ok)}.st.p{color:var(--open)}.st.nw{color:var(--red)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:10px}
+
+/* one sketch block */
+.sk{margin-top:52px;scroll-margin-top:12px}
+.sk-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:end}
+.sk-h h2{font-size:1.35rem;margin:.25rem 0 .2rem}
+.sk-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;color:var(--muted)}
+.sk-meta b{color:var(--ink);font-weight:600}
+.sk-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start;margin-top:14px}
+.frame{border:1px solid var(--line);border-radius:16px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow)}
+.fbar{display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface);font:500 .7rem var(--f-m);color:var(--muted)}
+.fbar i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.fbar span{margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbody{padding:16px}
+.n{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--open);color:#fff;font:700 .66rem/1 var(--f-d);font-style:normal;vertical-align:middle;margin:0 2px}
+.notes{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;font-size:.86rem;position:sticky;top:14px}
+.notes ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.notes li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:6px}
+.notes h3{font-size:.9rem;margin:14px 0 6px}
+.notes p{margin:.2rem 0;color:var(--body-2)}
+.ph{background:var(--soft);border-radius:6px;height:10px;margin:7px 0}
+.ph.w6{width:60%}.ph.w4{width:40%}.ph.w8{width:80%}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.fld{min-width:0}.fld .code{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sk-grid.wide{grid-template-columns:minmax(0,1fr)}.sk-grid.wide .notes{position:static;columns:2 300px;column-gap:28px}.sk-grid.wide .notes ol{display:block}.sk-grid.wide .notes li{margin-bottom:10px;break-inside:avoid}.sk-grid.wide .notes h3:first-of-type{margin-top:4px}
+.k{font:600 .6rem var(--f-m);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{margin-left:auto}
+.sm{font-size:.8rem}.xs{font-size:.72rem;color:var(--muted)}
+.b{font:600 .78rem var(--f-b);border-radius:999px;padding:6px 13px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.b.gh{background:var(--surface);color:var(--ink);border-color:var(--line)}.b.li{background:var(--lime);border-color:var(--lime);color:#fff}
+.b.rd{background:var(--red);border-color:var(--red);color:#fff}.b.tx{background:none;border:0;color:var(--muted);text-decoration:underline;padding:6px 2px}
+.sw{display:inline-block;width:34px;height:20px;border-radius:999px;background:var(--line);position:relative;flex:none;vertical-align:middle}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--lime)}.sw.on::after{left:17px}
+.fld{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--surface);font-size:.84rem;display:flex;align-items:center;gap:8px;margin-top:4px}
+.chip{font:600 .72rem var(--f-b);border-radius:999px;padding:3px 9px;background:var(--limebg);color:var(--lime);white-space:nowrap}
+.chip.gr{background:var(--soft);color:var(--body-2)}.chip.am{background:var(--openbg);color:var(--open)}.chip.rd{background:var(--redbg);color:var(--red)}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 .7rem var(--f-d);flex:none}
+.av.l{background:var(--lime);color:#fff}.av.o{background:var(--open);color:#fff}.av.g{background:var(--soft);color:var(--body-2)}
+
+/* 1 chat panel */
+.chatwrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:560px}
+.pageghost{padding:18px;opacity:.55}
+.chat{border-left:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column}
+.chat-h{padding:10px 12px;border-bottom:1px solid var(--line)}
+.chat-b{padding:12px;display:grid;gap:10px;align-content:start;flex:1}
+.msg{border-radius:12px;padding:9px 11px;font-size:.82rem;max-width:92%}
+.msg.me{background:var(--ink);color:var(--bg);justify-self:end;border-bottom-right-radius:4px}
+.msg.ai{background:var(--soft);border-bottom-left-radius:4px}
+.trace{font:500 .66rem var(--f-m);color:var(--muted);display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.trace span{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:.78rem;border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
+.ask{border:1.5px solid var(--ink);border-radius:12px;padding:10px;font-size:.8rem;background:var(--surface)}
+.ask.peer{border-color:var(--open)}
+.errb{background:var(--redbg);color:var(--red);border-radius:10px;padding:8px 10px;font-size:.78rem}
+.chat-f{border-top:1px solid var(--line);padding:10px 12px}
+
+/* 2 agent graph */
+.gwrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:0}
+.gmain{padding:14px}
+.gside{border-left:1px solid var(--line);background:var(--surface);padding:14px;font-size:.78rem}
+.meters,.jg{position:relative}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+svg.graph{width:100%;height:auto;display:block;font-family:var(--f-b)}
+.wf{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 8px;font:500 .66rem var(--f-m);color:var(--muted);margin-top:10px;align-items:center}
+.wf div.t{height:8px;border-radius:3px;background:var(--line);position:relative}
+.wf div.t i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--ink)}
+.wf div.t i.l{background:var(--lime)}.wf div.t i.r{background:var(--red)}.wf div.t i.o{background:var(--open)}
+pre.io{font:500 .68rem/1.45 var(--f-m);background:var(--soft);border-radius:8px;padding:8px;white-space:pre-wrap;margin:4px 0 8px;overflow-wrap:anywhere}
+
+/* 4 jury */
+.jg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.jc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:.76rem}
+.jc .sc{font:700 1.6rem/1 var(--f-d);letter-spacing:-.03em;margin:6px 0 4px}
+.jc.dis{border-color:var(--open);box-shadow:0 0 0 3px var(--openbg)}
+.deb{display:grid;gap:6px;font-size:.8rem;margin-top:8px}
+.deb div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px}
+.deb b{font-weight:600}
+.chair{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:center}
+.chair .score{background:var(--lime)}
+
+/* 5 team cards */
+.tg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.tc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:.8rem;display:grid;gap:8px;align-content:start}
+.tc.me{border-color:var(--lime);box-shadow:0 0 0 3px var(--limebg)}
+.mem{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center}
+.ok{color:var(--ok);font-weight:700}.wt{color:var(--open);font-weight:700}.no{color:var(--red);font-weight:700}
+.rb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.rb span{height:6px;border-radius:3px;background:var(--lime)}.rb span.e{background:var(--line)}
+
+/* 6 trust */
+.trg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tr{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.8rem}
+.tr-h{padding:12px;color:#fff;display:grid;gap:2px}
+.tr.g .tr-h{background:var(--lime)}.tr.a .tr-h{background:var(--open)}.tr.r .tr-h{background:var(--red)}
+.tr-h b{font:700 1rem var(--f-d)}
+.tr ul{list-style:none;margin:0;padding:10px 12px;display:grid;gap:6px}
+.tr li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px}
+.tr .ft{border-top:1px solid var(--line);padding:10px 12px;display:grid;gap:8px}
+
+.qs{margin:12px 0 0;padding-left:1.2rem;display:grid;gap:8px;max-width:820px}
+@media (max-width:980px){.sk-grid{grid-template-columns:minmax(0,1fr)}.notes{position:static}.jg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.chatwrap,.gwrap{grid-template-columns:minmax(0,1fr)}.chat,.gside{border-left:0;border-top:1px solid var(--line)}.pageghost{display:none}
+ .tg,.trg{grid-template-columns:minmax(0,1fr)}.jg{grid-template-columns:repeat(2,minmax(0,1fr))}.meters{grid-template-columns:repeat(2,minmax(0,1fr))}.sk-h{grid-template-columns:minmax(0,1fr)}}
+</style></head>
+<body>
+<header class="top"><div class="in"><a class="brand" href="index.html">Industry<b>Bridge</b></a><span class="tag">T0.7 · Draft for team review</span></div></header>
+<main class="wrap">
+  <div class="eyebrow">Rebuild · Phase 0 · ticket T0.7</div>
+  <h1>Screen list and sketches</h1>
+  <p class="lead">Every page from section 09 of the <a href="plan.html#09-frontend">rebuild plan</a>, who uses it and which ticket builds it, plus low-fi sketches of the six new screens from section 8.7. The sketches use the same styles as the bridge pages (<code class="code">bridge-pages.css</code>), so builders can copy the parts. All names, numbers and organisations in the sketches are made-up demo data.</p>
+  <nav class="toc" aria-label="Contents">
+    <a class="pill r" href="#list">Screen list</a>
+    <a class="pill" href="#chat">1 · Agent chat panel</a>
+    <a class="pill" href="#graph">2 · Agent graph</a>
+    <a class="pill" href="#myagent">3 · My agent settings</a>
+    <a class="pill" href="#jury">4 · Jury panel</a>
+    <a class="pill" href="#teams">5 · Team cards</a>
+    <a class="pill" href="#trust">6 · Trust card</a>
+    <a class="pill o" href="#questions">Questions for review</a>
+  </nav>
+
+  <!-- ===================================================== SCREEN LIST -->
+  <section class="part" id="list">
+    <div class="eyebrow">Part A</div>
+    <h2>Screen list</h2>
+    <p class="lead">One row per screen. "Exists now" says where it is in today's HTML (<code class="code">index.html</code> view ids or a separate page). The ticket is the GitHub issue that builds or wires it.</p>
+    <div class="legend"><span><span class="st y">yes</span> works in the HTML today, needs wiring</span><span><span class="st p">partly</span> some parts exist</span><span><span class="st nw">no</span> new screen</span><span><a class="tk" href="#list">#18</a> frontend ticket</span><span><a class="tk out" href="#list">#23</a> ticket outside the frontend list</span><span><a class="tk gap" href="#list">?</a> no ticket names it yet</span></div>
+    <div class="tbl"><table class="sl">
+      <thead><tr><th style="width:48px">ID</th><th>Screen</th><th>Purpose</th><th>Who</th><th>Exists now</th><th>Ticket</th></tr></thead>
+      <tbody>
+        <tr class="grp"><td colspan="6">Everyone</td></tr>
+        <tr><td class="id">S01</td><td>Sign in</td><td>Google login through Supabase; replaces the demo role picker.</td><td>all</td><td><span class="st p">partly</span> <code>view-signin</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/17">#17 T1.8</a></td></tr>
+        <tr><td class="id">S02</td><td>Pick role</td><td>First visit: student, mentor, organiser, client or expert/company; sets the menu.</td><td>all</td><td><span class="st p">partly</span> role pill</td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/17">#17 T1.8</a></td></tr>
+        <tr><td class="id">S03</td><td>Pick character</td><td>Choose the pixel avatar used in the Meetup Hall.</td><td>student</td><td><span class="st p">partly</span> hall avatars</td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/17">#17 T1.8</a></td></tr>
+        <tr class="isnew"><td class="id">S04</td><td>Agent chat panel <span class="new">NEW</span></td><td>Talk to the concierge on any page; confirm every write; approve outside agents. <a href="#chat">Sketch 1</a></td><td>all, incl. visitors</td><td><span class="st nw">no</span></td><td><a class="tk out" href="https://github.com/NEOHXY/industrybridge-prototype/issues/23">#23 T2.1</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/27">#27 BYOK, errors</a></td></tr>
+        <tr class="isnew"><td class="id">S05</td><td>Agent graph <span class="new">NEW</span></td><td>Live view of which agent called which, tools, actions, tokens, blocks. <a href="#graph">Sketch 2</a></td><td>all (on screen in every demo); admin</td><td><span class="st nw">no</span> (<code>live.html</code> is the old cousin)</td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/21">#21 T1.12</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/32">#32 component</a></td></tr>
+        <tr class="isnew"><td class="id">S06</td><td>Trust card <span class="new">NEW</span></td><td>Shown before any outside agent is loaded or contacted. <a href="#trust">Sketch 6</a></td><td>all</td><td><span class="st nw">no</span></td><td><a class="tk out" href="https://github.com/NEOHXY/industrybridge-prototype/issues/28">#28 T2.6</a></td></tr>
+        <tr><td class="id">S07</td><td>BYOK settings</td><td>Optional own model key, kept in localStorage only; spec error states (bad network, cycle, over budget, denied origin).</td><td>all</td><td><span class="st nw">no</span></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/27">#27 T2.5</a></td></tr>
+
+        <tr class="grp"><td colspan="6">Student</td></tr>
+        <tr><td class="id">S08</td><td>Home / Discover</td><td>Carousel and filters over live programs.</td><td>student</td><td><span class="st y">yes</span> <code>view-discover</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/18">#18 T1.9</a></td></tr>
+        <tr><td class="id">S09</td><td>Competition detail</td><td>Register solo or as a team, remind me, save.</td><td>student</td><td><span class="st y">yes</span> <code>view-event</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/18">#18 T1.9</a></td></tr>
+        <tr><td class="id">S10</td><td>My programs</td><td>Joined, saved and completed programs.</td><td>student</td><td><span class="st y">yes</span> <code>view-programs</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/18">#18 T1.9</a></td></tr>
+        <tr><td class="id">S11</td><td>Team workspace</td><td>Tasks, planner, submit, mentor feedback, AI score.</td><td>student</td><td><span class="st p">yes / partly</span> program tabs, <code>view-planner</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/18">#18 T1.9</a></td></tr>
+        <tr><td class="id">S12</td><td>Learning modules</td><td>Short modules attached to a program.</td><td>student</td><td><span class="st p">partly</span> "learning" tab</td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/18">#18 T1.9</a></td></tr>
+        <tr><td class="id">S13</td><td>Meetup Hall</td><td>Pixel hall, rooms, megaphone; uses the logged-in user instead of <code>?me=</code>.</td><td>student</td><td><span class="st y">yes</span> <code>view-hall</code>, <code>meetup.html</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/25">#25 T2.3</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/32">#32 avatars</a></td></tr>
+        <tr class="isnew"><td class="id">S14</td><td>Team cards <span class="new">NEW</span></td><td>Agent-proposed teams with "why this team"; each member accepts or declines. <a href="#teams">Sketch 5</a></td><td>student; organiser sees all</td><td><span class="st nw">no</span></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/20">#20 T1.11</a></td></tr>
+        <tr><td class="id">S15</td><td>Leaderboard</td><td>Ranking per program.</td><td>student</td><td><span class="st y">yes</span> <code>view-leaderboard</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/18">#18 T1.9</a></td></tr>
+        <tr><td class="id">S16</td><td>Certificates and event photos</td><td>Download certificate; open event photos.</td><td>student</td><td><span class="st y">yes</span> <code>view-archive</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/18">#18 T1.9</a></td></tr>
+        <tr><td class="id">S17</td><td>Book a mentor</td><td>Pick a free mentor slot.</td><td>student</td><td><span class="st nw">no</span></td><td><a class="tk gap" href="#questions">? suggest #31</a></td></tr>
+        <tr><td class="id">S18</td><td>Email alert settings</td><td>Topics and how often; feeds the newsletter agent.</td><td>student</td><td><span class="st nw">no</span></td><td><a class="tk gap" href="#questions">? suggest #31</a></td></tr>
+        <tr class="isnew"><td class="id">S19</td><td>My agent settings <span class="new">NEW</span></td><td>Rules for the person's own agent: topics, availability, floor price, pause. <a href="#myagent">Sketch 3</a></td><td>student, expert, company (claimed profiles)</td><td><span class="st nw">no</span></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/26">#26 T2.4</a></td></tr>
+
+        <tr class="grp"><td colspan="6">Mentor</td></tr>
+        <tr><td class="id">S20</td><td>Mentor desk</td><td>Invites, slots, review queue, scoring.</td><td>mentor</td><td><span class="st nw">no</span></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/31">#31 T2.9</a></td></tr>
+        <tr class="isnew"><td class="id">S21</td><td>Jury panel <span class="new">NEW</span></td><td>AI judges score, debate and agree; a human gives the final score. <a href="#jury">Sketch 4</a></td><td>organiser, mentor/judge</td><td><span class="st nw">no</span></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/19">#19 T1.10</a></td></tr>
+
+        <tr class="grp"><td colspan="6">Organiser</td></tr>
+        <tr><td class="id">S22</td><td>Program from one sentence</td><td>One line in, the program page fills in live (plan, rubric, poster, outreach); edit and publish.</td><td>organiser</td><td><span class="st p">mostly</span> <code>view-studio-plan</code>, <code>view-studio-design</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/19">#19 T1.10</a></td></tr>
+        <tr><td class="id">S23</td><td>Program management</td><td>Participants, teams, submissions, outreach, insights.</td><td>organiser</td><td><span class="st p">mostly</span> <code>view-studio-manage</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/31">#31 T2.9</a></td></tr>
+        <tr><td class="id">S24</td><td>Sponsors</td><td>Sponsor list and match scores.</td><td>organiser</td><td><span class="st y">yes</span> <code>view-sponsors</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/31">#31 T2.9</a></td></tr>
+        <tr><td class="id">S25</td><td>Library</td><td>Past Malaysian hackathons (Discover shows as "Library" for organisers).</td><td>organiser</td><td><span class="st y">yes</span> <code>view-discover</code> in organiser mode</td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/31">#31 T2.9</a></td></tr>
+        <tr><td class="id">S26</td><td>Talent pool</td><td>Find students by skill for a program.</td><td>organiser</td><td><span class="st nw">no</span> (not found in index.html)</td><td><a class="tk gap" href="#questions">? keep or cut</a></td></tr>
+
+        <tr class="grp"><td colspan="6">Client (company with a problem)</td></tr>
+        <tr><td class="id">S27</td><td>Post a problem → brief → pick route</td><td>Bridge Match intake; shows brief, route scores and the recommended route.</td><td>client</td><td><span class="st p">partly</span> <code>match.html</code>, <code>view-bridge</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/19">#19 T1.10</a></td></tr>
+        <tr><td class="id">S28</td><td>Client bid room</td><td>Bids, counter, select; Bridge Match status track.</td><td>client</td><td><span class="st p">partly</span> <code>challenge.html</code> client view</td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/19">#19 status</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/25">#25 API</a></td></tr>
+        <tr><td class="id">S29</td><td>Live agent view</td><td>Follow the agents working on a challenge.</td><td>client</td><td><span class="st y">yes</span> <code>live.html</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/25">#25 T2.3</a></td></tr>
+
+        <tr class="grp"><td colspan="6">Expert / company (solver)</td></tr>
+        <tr><td class="id">S30</td><td>Solver bid room and questions</td><td>Read the brief, ask, bid; later the person's agent negotiates here.</td><td>expert, company</td><td><span class="st y">yes</span> <code>challenge.html</code>, <code>view-bridge-inbox</code>, <code>view-bridge-opps</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/25">#25 T2.3</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/26">#26 negotiation</a></td></tr>
+        <tr><td class="id">S31</td><td>Profile and claim</td><td>Public expert profile; claim, edit or hide it.</td><td>expert</td><td><span class="st y">yes</span> <code>profile.html</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/25">#25 T2.3</a></td></tr>
+        <tr><td class="id">S32</td><td>Opt-out</td><td>Stop all invitations.</td><td>expert, company</td><td><span class="st y">yes</span> <code>optout.html</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/25">#25 T2.3</a></td></tr>
+
+        <tr class="grp"><td colspan="6">Admin</td></tr>
+        <tr><td class="id">S33</td><td>Review queue</td><td>Scraped events, new sources, mentor applications, profile claims, outreach drafts.</td><td>admin</td><td><span class="st nw">no</span> (<code>view-bridge-admin</code> covers Bridge only)</td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/31">#31 T2.9</a></td></tr>
+        <tr><td class="id">S34</td><td>Agent run log</td><td>Past runs from <code>agent_runs</code>; each opens in the agent graph.</td><td>admin</td><td><span class="st nw">no</span></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/31">#31 T2.9</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/21">#21 graph</a></td></tr>
+        <tr><td class="id">S35</td><td>Reset demo</td><td>Reset the seeded demo data (behind admin login, G8).</td><td>admin</td><td><span class="st y">yes</span> <code>reset.html</code></td><td><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/25">#25 T2.3</a></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:10px">Shared by all screens (<a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/17">#17 T1.8</a>): <code class="code">api.js</code> around supabase-js, role-based menus, uploads to Storage, no localStorage demo backend.</p>
+  </section>
+
+  <!-- ===================================================== 1 CHAT PANEL -->
+  <section class="sk" id="chat">
+    <div class="sk-h">
+      <div><div class="eyebrow">Sketch 1 · plan 8.6, 8.7</div><h2>Agent chat panel</h2>
+        <div class="sk-meta"><span>Who: <b>everyone</b>, also visitors with no login</span><span>Ticket: <a class="tk out" href="https://github.com/NEOHXY/industrybridge-prototype/issues/23">#23 T2.1</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/27">#27 BYOK + errors</a></span></div></div>
+    </div>
+    <div class="sk-grid">
+      <div class="frame"><div class="fbar"><i></i><i></i><i></i><span>industrybridge · any page · panel docked right</span></div>
+        <div class="chatwrap">
+          <div class="pageghost" aria-hidden="true"><div class="ph w4" style="height:18px"></div><div class="ph w8"></div><div class="ph w6"></div>
+            <div class="row" style="margin-top:14px;gap:10px"><div class="card" style="flex:1;height:120px"></div><div class="card" style="flex:1;height:120px"></div></div>
+            <div class="ph w8" style="margin-top:14px"></div><div class="ph w6"></div><div class="ph w4"></div></div>
+          <aside class="chat">
+            <div class="chat-h"><div class="row"><span class="av l">C</span><div><b class="sm">Concierge</b><div class="xs">network <span class="code">industrybridge</span></div></div><span class="sp"></span><span class="b gh" title="open agent graph">Graph</span><span class="b gh">⚙</span></div>
+              <div class="xs" style="margin-top:6px"><i class="n">1</i> Router: site default (free) · BYOK off</div></div>
+            <div class="chat-b">
+              <div class="msg me">Find experts for a vision inspection problem at a Melaka factory</div>
+              <div class="trace"><i class="n">2</i><span>concierge</span>→<span>matchmaker</span>→<span>ib-match.search_experts</span> · 4.2 s</div>
+              <div class="msg ai">I found 3 experts with recent papers on defect detection.
+                <div class="res"><span>Dr. A. Rahman · UTeM</span><b>92%</b><span>Dr. L. Tan · UM</span><b>88%</b><span>Ir. S. Kumar · USM</span><b>81%</b></div></div>
+              <div class="ask"><div class="row"><i class="n">3</i><b>matchmaker wants to write</b></div>
+                <p class="sm" style="margin:6px 0"><span class="code">shortlist</span> → add 3 candidates to challenge CH001</p>
+                <div class="row"><span class="b li">Approve</span><span class="b gh">Cancel</span><span class="xs">Nothing is saved before you approve.</span></div></div>
+              <div class="ask peer"><div class="row"><i class="n">4</i><b>Load an outside agent?</b></div>
+                <p class="sm" style="margin:6px 0"><span class="code">sponsor-scout</span> on another site wants to help rank sponsors. <a href="#trust">Trust card: green</a></p>
+                <div class="row"><span class="b">Allow once</span><span class="b gh">Deny</span></div></div>
+              <div class="errb"><i class="n">5</i> Stopped: 12 of 12 agent calls used for this request. <u>See graph</u></div>
+            </div>
+            <div class="chat-f"><div class="row" style="gap:5px;margin-bottom:8px"><i class="n">6</i><span class="chip gr">Find a hackathon</span><span class="chip gr">Post a problem</span><span class="chip gr">Find teammates</span></div>
+              <div class="fld"><span class="xs" style="flex:1">Ask the concierge…</span><span class="b">Send</span></div></div>
+          </aside>
+        </div></div>
+      <div class="notes"><ol>
+        <li><i class="n">1</i><p>Which router runs the agents. Default is our Edge Function proxy, so visitors need no key. ⚙ opens BYOK settings (S07); a key stays in localStorage and is never sent to peers.</p></li>
+        <li><i class="n">2</i><p>Short trace line under each answer: which agents and tools ran, and how long. Tapping it opens the agent graph (sketch 2).</p></li>
+        <li><i class="n">3</i><p>Confirm-before-write card. Every registered action (<span class="code">shortlist</span>, <span class="code">create_challenge</span>, <span class="code">save_proposal</span>…) stops here. Spec rule, never skipped.</p></li>
+        <li><i class="n">4</i><p>Approval before any outside site. Shows the trust card result (sketch 6) inline; full card on tap.</p></li>
+        <li><i class="n">5</i><p>Spec error states in plain words: bad network file, cycle, over budget, denied origin, waiting for AI quota.</p></li>
+        <li><i class="n">6</i><p>Starter prompts change by role (student, organiser, client).</p></li>
+      </ol>
+      <h3>Mobile</h3><p>Floating button bottom-right; the panel opens as a full-height sheet.</p>
+      <h3>Data</h3><p>Runtime events; actions call Supabase RPCs; reads go through MCP <span class="code">ib-data</span>, <span class="code">ib-match</span>.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 2 AGENT GRAPH -->
+  <section class="sk" id="graph">
+    <div class="sk-h">
+      <div><div class="eyebrow">Sketch 2 · plan 8.7.6</div><h2>Agent graph</h2>
+        <div class="sk-meta"><span>Who: <b>everyone</b> in demos; <b>admin</b> for the run log</span><span>Ticket: <a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/21">#21 T1.12 simple</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/32">#32 web component</a></span></div></div>
+    </div>
+    <div class="sk-grid wide">
+      <div class="frame"><div class="fbar"><i></i><i></i><i></i><span>agent graph · request a41 · live</span></div>
+        <div class="gwrap">
+          <div class="gmain">
+            <div class="row xs" style="margin-bottom:6px"><i class="n">1</i> Limits for this request</div>
+            <div class="meters">
+              <div><div class="fit">Depth <span>2 / 3</span></div><div class="bar"><i style="width:66%;background:var(--ink)"></i></div></div>
+              <div><div class="fit">Agent calls <span>7 / 12</span></div><div class="bar"><i style="width:58%;background:var(--ink)"></i></div></div>
+              <div><div class="fit">Remote <span>1 / 6</span></div><div class="bar"><i style="width:17%;background:var(--ink)"></i></div></div>
+              <div><div class="fit">Time <span>18 / 60 s</span></div><div class="bar"><i style="width:30%;background:var(--open)"></i></div></div>
+            </div>
+            <svg class="graph" viewBox="0 0 620 300" role="img" aria-label="Example graph: user to concierge, concierge to matchmaker and messenger, matchmaker calls a tool and an action, guardian blocks one invite, peer sponsor-scout called remotely">
+              <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+              <g stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+                <path d="M70 150 H112"/><path d="M228 140 C255 110 265 70 290 66"/><path d="M228 160 C260 190 270 230 300 234"/>
+                <path d="M228 150 H300" stroke-dasharray="5 4"/>
+                <path d="M422 58 C445 40 452 34 470 34"/><path d="M422 74 C445 92 452 100 470 100"/>
+                <path d="M412 234 H470" stroke="var(--red)"/>
+              </g>
+              <g font-size="11">
+                <rect x="10" y="132" width="60" height="36" rx="18" fill="var(--soft)" stroke="var(--line)"/><text x="40" y="154" text-anchor="middle" fill="var(--ink)">user</text>
+                <rect x="114" y="122" width="114" height="56" rx="10" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><text x="171" y="144" text-anchor="middle" font-weight="700" fill="var(--ink)">concierge</text><text x="171" y="160" text-anchor="middle" fill="var(--muted)" font-size="9.5">gpt-oss-20b · 812 tok</text><text x="171" y="172" text-anchor="middle" fill="var(--muted)" font-size="9.5">1.2 s</text>
+                <rect x="290" y="40" width="132" height="52" rx="10" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><text x="356" y="61" text-anchor="middle" font-weight="700" fill="var(--ink)">matchmaker</text><text x="356" y="77" text-anchor="middle" fill="var(--open)" font-size="9.5">429 → Cloudflare fallback</text>
+                <rect x="300" y="128" width="112" height="44" rx="10" fill="var(--surface)" stroke="var(--open)" stroke-dasharray="5 3" stroke-width="1.5"/><text x="356" y="147" text-anchor="middle" font-weight="700" fill="var(--ink)">sponsor-scout</text><text x="356" y="162" text-anchor="middle" fill="var(--muted)" font-size="9.5">peer · other site</text>
+                <rect x="300" y="208" width="112" height="52" rx="10" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><text x="356" y="229" text-anchor="middle" font-weight="700" fill="var(--ink)">messenger</text><text x="356" y="245" text-anchor="middle" fill="var(--muted)" font-size="9.5">gpt-oss-120b · 1.4k tok</text>
+                <rect x="470" y="18" width="140" height="32" rx="6" fill="var(--limebg)" stroke="var(--lime)"/><text x="540" y="38" text-anchor="middle" fill="var(--lime)" font-size="10">MCP search_experts</text>
+                <rect x="470" y="84" width="140" height="32" rx="6" fill="var(--ink)"/><text x="540" y="104" text-anchor="middle" fill="var(--bg)" font-size="10">action shortlist ✓ confirmed</text>
+                <rect x="470" y="214" width="140" height="40" rx="6" fill="var(--redbg)" stroke="var(--red)" stroke-width="2"/><text x="540" y="232" text-anchor="middle" fill="var(--red)" font-weight="700" font-size="10">guardian · blocked</text><text x="540" y="246" text-anchor="middle" fill="var(--red)" font-size="9.5">opted-out expert</text>
+              </g>
+              <g font-size="10" fill="var(--open)" font-weight="700"><circle cx="356" cy="28" r="9" fill="var(--open)"/><text x="356" y="32" text-anchor="middle" fill="#fff">2</text>
+                <circle cx="610" cy="214" r="9" fill="var(--open)"/><text x="610" y="218" text-anchor="middle" fill="#fff">3</text>
+                <circle cx="300" cy="128" r="9" fill="var(--open)"/><text x="300" y="132" text-anchor="middle" fill="#fff">4</text></g>
+            </svg>
+            <div class="row xs" style="gap:12px;margin-top:4px"><span>■ agent</span><span style="color:var(--lime)">■ MCP read</span><span>■ action (write)</span><span style="color:var(--open)">┅ peer</span><span style="color:var(--red)">■ blocked</span></div>
+            <div class="wf"><i class="n" style="grid-column:1/-1">5</i>
+              <span>concierge</span><div class="t"><i style="left:0;width:12%"></i></div>
+              <span>matchmaker</span><div class="t"><i style="left:12%;width:30%"></i></div>
+              <span>search_experts</span><div class="t"><i class="l" style="left:16%;width:8%"></i></div>
+              <span>sponsor-scout</span><div class="t"><i class="o" style="left:42%;width:26%"></i></div>
+              <span>guardian</span><div class="t"><i class="r" style="left:70%;width:3%"></i></div>
+            </div>
+          </div>
+          <div class="gside"><div class="row"><i class="n">6</i><b>guardian</b><span class="chip rd sp">blocked</span></div>
+            <div class="k" style="margin-top:10px">Input</div><pre class="io">invite expert E-0412
+email: [hidden]
+sly_data: [hidden]</pre>
+            <div class="k">Output</div><pre class="io">blocked: opted out on 2 Dec
+rule: optout (code, not prompt)</pre>
+            <div class="k">Cost</div><p style="margin:4px 0">0 tokens · 3 ms · no model call</p>
+            <span class="b gh" style="margin-top:8px">Copy as JSON</span></div>
+        </div></div>
+      <div class="notes"><ol>
+        <li><i class="n">1</i><p>Limits from 8.7: depth 3, 12 agent calls, 6 remote calls, 60 s. Amber near the limit, red when stopped.</p></li>
+        <li><i class="n">2</i><p>Each agent node: model, tokens, time. A fallback (e.g. 429 → next provider) shows as an amber line.</p></li>
+        <li><i class="n">3</i><p>Guardian or a limit stopping something is red and easy to see in the video.</p></li>
+        <li><i class="n">4</i><p>Outside agents (peers) are dashed amber boxes.</p></li>
+        <li><i class="n">5</i><p>Timeline under the graph, so waiting looks like work.</p></li>
+        <li><i class="n">6</i><p>Click a node for its input and output. Keys, <span class="code">sly_data</span> and personal fields are always hidden.</p></li>
+      </ol>
+      <h3>Where it shows</h3><p>From the chat panel "Graph" button, as a full-screen page for demos, and from each row of the admin run log (S34).</p>
+      <h3>Data</h3><p>Runtime trace events; our own wrappers around actions and MCP calls; <span class="code">agent_runs</span>, <span class="code">ai_calls</span> for past runs.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 3 MY AGENT -->
+  <section class="sk" id="myagent">
+    <div class="sk-h">
+      <div><div class="eyebrow">Sketch 3 · plan 8.7.1</div><h2>My agent settings</h2>
+        <div class="sk-meta"><span>Who: <b>student, expert, company</b> with a claimed profile</span><span>Ticket: <a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/26">#26 T2.4</a></span></div></div>
+    </div>
+    <div class="sk-grid">
+      <div class="frame"><div class="fbar"><i></i><i></i><i></i><span>profile · My agent</span></div>
+        <div class="fbody" style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px">
+          <div class="card" style="display:grid;gap:12px">
+            <div class="row"><span class="av l">AR</span><div><b>My agent</b><div class="xs">acts for Dr. A. Rahman</div></div><span class="sp"></span><span class="chip">Active</span><i class="n">1</i><span class="xs">Pause</span><span class="sw"></span></div>
+            <div><div class="k">Agent address <i class="n">2</i></div><div class="fld"><span class="code" style="flex:1;background:none">/agents/u/a-rahman/agent-manifest.json</span><span class="b gh">Copy</span></div><div class="xs" style="margin-top:4px">Built from your profile. Updated 2 h ago.</div></div>
+            <div><div class="k">Topics it may accept <i class="n">3</i></div><div class="row" style="margin-top:6px;gap:5px"><span class="chip">machine vision ×</span><span class="chip">defect detection ×</span><span class="chip">IoT ×</span><span class="chip gr">+ add</span></div></div>
+            <div class="row2" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><div class="k">Availability <i class="n">4</i></div><div class="fld">8 h a week ▾</div></div><div><div class="k">Until</div><div class="fld">31 Mar 2027</div></div></div>
+            <div><div class="k">Lowest price (floor) <i class="n">5</i></div><div class="fld"><span>🔒</span><b style="flex:1">RM 3,000</b><span class="xs">private</span></div>
+              <div class="xs" style="margin-top:4px">Never shown to the other side or put in a prompt. The server refuses any offer below it.</div></div>
+            <div class="row"><span class="sw on"></span><span class="sm">May answer questions on its own</span></div>
+            <div class="row"><span class="b">Save rules</span><span class="b tx">Preview what others see</span></div>
+          </div>
+          <div class="card" style="display:grid;gap:10px;align-content:start">
+            <div class="row"><b class="sm">Activity</b><i class="n">6</i></div>
+            <div class="sm" style="border-left:3px solid var(--lime);padding-left:8px">Offered <b>RM 4,200</b> on CH001 · round 1<div class="xs">12 Dec 10:14</div></div>
+            <div class="sm" style="border-left:3px solid var(--red);padding-left:8px">Counter <b>RM 2,500</b> refused: below your floor<div class="xs">12 Dec 10:16 · round 2</div></div>
+            <div class="sm" style="border-left:3px solid var(--open);padding-left:8px;background:var(--openbg);border-radius:0 8px 8px 0;padding:8px">
+              <b>Waiting for you</b>: company agent offers <b>RM 3,800</b>, 6 weeks<div class="row" style="margin-top:8px"><span class="b li">Accept</span><span class="b gh">Decline</span></div>
+              <div class="xs" style="margin-top:6px">Nothing is binding until you accept.</div></div>
+          </div>
+        </div></div>
+      <div class="notes"><ol>
+        <li><i class="n">1</i><p>Pause switch stops the agent at once; paused agents are skipped by matchmaker.</p></li>
+        <li><i class="n">2</i><p>Address of the person's own data-only network. Generated by an Edge Function; nobody writes JSON.</p></li>
+        <li><i class="n">3</i><p>Topics the agent may say yes to; anything else it declines politely.</p></li>
+        <li><i class="n">4</i><p>Availability: hours a week and an end date.</p></li>
+        <li><i class="n">5</i><p>Floor price, checked by <span class="code">make_offer</span> on the server. The sketch must not hint at it anywhere the other side can see.</p></li>
+        <li><i class="n">6</i><p>Every offer and counter from <span class="code">offers</span>; the same thread shows in the bid room (S30). Max 3 rounds.</p></li>
+      </ol>
+      <h3>Company version</h3><p>Same card for a company's <span class="code">procurement</span> agent: budget ceiling instead of floor, up to 3 counter rounds.</p>
+      <h3>Demo note</h3><p>Only team members and <span class="code">is_demo</span> profiles get agents.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 4 JURY -->
+  <section class="sk" id="jury">
+    <div class="sk-h">
+      <div><div class="eyebrow">Sketch 4 · plan 8.7.3, 8.8</div><h2>Jury panel</h2>
+        <div class="sk-meta"><span>Who: <b>organiser, mentor / human judge</b>; students see the final score only</span><span>Ticket: <a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/19">#19 T1.10 jury view</a></span></div></div>
+    </div>
+    <div class="sk-grid">
+      <div class="frame"><div class="fbar"><i></i><i></i><i></i><span>program · submissions · Team Kopi Byte</span></div>
+        <div class="fbody" style="display:grid;gap:12px">
+          <div class="row"><div><div class="k">Submission 7 of 18</div><b>Smart queue for Jonker Walk stalls</b><div class="xs">Team Kopi Byte · demo video, repo, 4 screenshots</div></div><span class="sp"></span><span class="chip am">First-pass, advisory</span><i class="n">1</i></div>
+          <div class="row"><span class="b gh">Run jury panel</span><span class="xs">about 9 AI calls · result is cached</span><i class="n">6</i></div>
+          <div class="jg"><i class="n" style="position:absolute;margin:-10px 0 0 -10px">2</i>
+            <div class="jc"><div class="k">Sponsor</div><div class="sc">7.5</div><div class="xs">Gemini flash</div><p style="margin:6px 0 0">Clear value for stall owners.</p></div>
+            <div class="jc dis"><div class="k">Technical</div><div class="sc">6.0</div><div class="xs">Groq qwen3.8</div><p style="margin:6px 0 0">Model is mocked in the demo.</p></div>
+            <div class="jc"><div class="k">UX</div><div class="sc">8.0</div><div class="xs">Cloudflare Llama</div><p style="margin:6px 0 0">Simple flow, big buttons.</p></div>
+            <div class="jc"><div class="k">Social impact</div><div class="sc">8.5</div><div class="xs">Groq 20b <span class="chip am">substitute model</span></div><p style="margin:6px 0 0">Less crowding for elderly.</p></div>
+            <div class="jc"><div class="k">Local relevance</div><div class="sc">8.0</div><div class="xs">ILMU</div><p style="margin:6px 0 0">Fits Melaka tourism.</p></div>
+          </div>
+          <div class="card"><div class="row"><b class="sm">Debate, round 1</b><i class="n">3</i></div>
+            <div class="deb"><div><b>Technical</b><span>"No working model, only a recorded screen."</span></div>
+              <div><b>Sponsor</b><span>"Fair, but the pilot stall is named and the cost is low."</span></div>
+              <div><b>Technical</b><span>"I keep 6.0. Feasibility is not shown yet."</span></div></div></div>
+          <div class="card chair"><div class="score"><b>7.4</b><small>CONSENSUS</small></div>
+            <div><div class="row"><b class="sm">Jury chair</b><i class="n">4</i></div><p class="sm" style="margin:4px 0">Strong local fit and clear value; technical proof is thin.</p>
+              <p class="sm" style="margin:4px 0;color:var(--open)"><b>Dissent kept:</b> Technical (6.0) says the model is not shown working.</p></div></div>
+          <div class="card" style="border:1.5px solid var(--ink)"><div class="row"><b class="sm">Your final score</b><i class="n">5</i></div>
+            <div class="row" style="margin-top:8px"><div class="fld" style="width:90px;margin:0"><b>7.0</b></div><div class="fld" style="flex:1;margin:0"><span class="xs">Comment for the team (optional)</span></div><span class="b li">Confirm final score</span></div>
+            <div class="xs" style="margin-top:6px">The AI can only read the text, links and screenshots. It cannot run the app. A human gives the final score.</div></div>
+        </div></div>
+      <div class="notes"><ol>
+        <li><i class="n">1</i><p>Always labelled "first-pass, advisory".</p></li>
+        <li><i class="n">2</i><p>One card per judge viewpoint, each on its own model so disagreement is real. A judge moved to another provider gets a "substitute model" tag. The biggest disagreement is outlined.</p></li>
+        <li><i class="n">3</i><p>One debate round, short quotes only; "show all" expands.</p></li>
+        <li><i class="n">4</i><p>Chair's consensus score; the minority view is kept, never hidden.</p></li>
+        <li><i class="n">5</i><p>Human final score; only this one is shown to students and the leaderboard.</p></li>
+        <li><i class="n">6</i><p>Runs only when the organiser asks; not on every save.</p></li>
+      </ol>
+      <h3>Open point</h3><p>8.7.3 says four judges; 8.8 and the T1.7 test say five (adds local relevance). Sketch shows five.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 5 TEAM CARDS -->
+  <section class="sk" id="teams">
+    <div class="sk-h">
+      <div><div class="eyebrow">Sketch 5 · plan 8.7.2</div><h2>Team cards (Meetup Hall team forming)</h2>
+        <div class="sk-meta"><span>Who: <b>student</b>; <b>organiser</b> sees all teams</span><span>Ticket: <a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/20">#20 T1.11</a><a class="tk" href="https://github.com/NEOHXY/industrybridge-prototype/issues/32">#32 walking avatars</a></span></div></div>
+    </div>
+    <div class="sk-grid">
+      <div class="frame"><div class="fbar"><i></i><i></i><i></i><span>Meetup Hall · AI for Melaka Tourism · teams</span></div>
+        <div class="fbody" style="display:grid;gap:12px">
+          <div class="card row"><i class="n">1</i><span class="sw on"></span><div style="flex:1;min-width:200px"><b class="sm">Let my agent find teammates</b><div class="xs">Uses the skills, role, time zone and goals on your profile, only inside this program. You can leave any time.</div></div></div>
+          <div class="row sm"><i class="n">2</i><span><b>12</b> students in the hall · <b>3</b> teams proposed by <span class="code">team_builder</span></span><span class="sp"></span><span class="b gh">Watch the hall</span></div>
+          <div class="tg">
+            <div class="tc me"><div class="row"><b>Team A</b><span class="chip">your team</span></div>
+              <div class="mem"><span class="av l">YO</span><span>You · Design</span><span class="wt" title="waiting">…</span></div>
+              <div class="mem"><span class="av">WJ</span><span>Wei Jie · Dev</span><span class="ok" title="accepted">✓</span></div>
+              <div class="mem"><span class="av">PR</span><span>Priya · Data</span><span class="ok">✓</span></div>
+              <div class="mem"><span class="av">AF</span><span>Afiq · Business</span><span class="ok">✓</span></div>
+              <div><div class="k">Roles covered <i class="n">3</i></div><div class="rb" style="margin-top:4px"><span></span><span></span><span></span><span></span></div></div>
+              <p class="xs" style="margin:0"><b style="color:var(--ink)">Why this team:</b> all four roles, same evening hours, two of you want to pitch.</p>
+              <div class="row"><i class="n">5</i><span class="b li">Accept</span><span class="b gh">Decline</span></div></div>
+            <div class="tc"><div class="row"><b>Team B</b><span class="chip gr">3 of 4 accepted</span></div>
+              <div class="mem"><span class="av">ML</span><span>Mei Ling · Dev</span><span class="ok">✓</span></div>
+              <div class="mem"><span class="av">RZ</span><span>Rizal · Dev</span><span class="ok">✓</span></div>
+              <div class="mem"><span class="av">SN</span><span>Sarah · Design</span><span class="ok">✓</span></div>
+              <div class="mem"><span class="av g">HZ</span><span>Hafiz · Business</span><span class="no">✗</span></div>
+              <div><div class="k">Roles covered</div><div class="rb" style="margin-top:4px"><span></span><span></span><span></span><span class="e"></span></div></div>
+              <p class="xs" style="margin:0;color:var(--open)"><i class="n">6</i> Hafiz declined. team_builder will suggest a replacement.</p></div>
+            <div class="tc"><div class="row"><b>Team C</b><span class="chip">formed</span></div>
+              <div class="mem"><span class="av">KT</span><span>Kavitha · Data</span><span class="ok">✓</span></div>
+              <div class="mem"><span class="av">JS</span><span>Jun Sheng · Dev</span><span class="ok">✓</span></div>
+              <div class="mem"><span class="av">NA</span><span>Nur Aisyah · Design</span><span class="ok">✓</span></div>
+              <div class="mem"><span class="av">DV</span><span>Daniel · Business</span><span class="ok">✓</span></div>
+              <div><div class="k">Roles covered</div><div class="rb" style="margin-top:4px"><span></span><span></span><span></span><span></span></div></div>
+              <p class="xs" style="margin:0">Room <b>C · Kopi corner</b> created. <i class="n">4</i></p></div>
+          </div>
+        </div></div>
+      <div class="notes"><ol>
+        <li><i class="n">1</i><p>Consent first: nobody's profile is used for matching without this switch.</p></li>
+        <li><i class="n">2</i><p>Matching is one <span class="code">team_builder</span> call plus a scoring function. Needs at least 8–12 students; the demo uses seeded ones.</p></li>
+        <li><i class="n">3</i><p>Role balance bar (dev, design, data, business). Rule: balanced roles, nobody left alone.</p></li>
+        <li><i class="n">4</i><p>When everyone accepts, the team becomes a real team and a hall room.</p></li>
+        <li><i class="n">5</i><p>Each student confirms or declines; no team forms without all members.</p></li>
+        <li><i class="n">6</i><p>Decline state; the agent re-proposes for the gap.</p></li>
+      </ol>
+      <h3>Phase 2</h3><p>Before the cards, avatars walk and show speech bubbles for ~20 s (#32). The cards stay the same.</p>
+      <h3>Actions</h3><p><span class="code">propose_team</span>, <span class="code">join_room</span>, <span class="code">post_megaphone</span>; MCP <span class="code">find_teammates</span>, <span class="code">list_rooms</span>.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 6 TRUST CARD -->
+  <section class="sk" id="trust">
+    <div class="sk-h">
+      <div><div class="eyebrow">Sketch 6 · plan 8.7.5</div><h2>Trust card</h2>
+        <div class="sk-meta"><span>Who: <b>anyone</b> whose agents want to load or contact an outside agent</span><span>Ticket: <a class="tk out" href="https://github.com/NEOHXY/industrybridge-prototype/issues/28">#28 T2.6</a>; shown inside the chat panel <a class="tk out" href="https://github.com/NEOHXY/industrybridge-prototype/issues/23">#23</a></span></div></div>
+    </div>
+    <div class="sk-grid">
+      <div class="frame"><div class="fbar"><i></i><i></i><i></i><span>before approving an outside agent · three states</span></div>
+        <div class="fbody"><div class="trg">
+          <div class="tr g"><div class="tr-h"><span class="k" style="color:#fff;opacity:.85">Looks OK <i class="n" style="background:#fff;color:var(--lime)">1</i></span><b>sponsor-scout</b><span class="xs" style="color:#fff">ib-sponsor-scout.netlify.app</span></div>
+            <ul><li><span class="ok">✓</span>HTTPS</li><li><span class="ok">✓</span>Manifest found and valid</li><li><span class="ok">✓</span>Same digest as last seen (12 Dec)</li><li><span class="ok">✓</span>Owner claimed the profile</li><li><span class="ok">✓</span>Not opted out</li><li><span class="ok">✓</span>Past: 0 Guardian blocks, 0 refused offers</li></ul>
+            <div class="ft"><div class="xs"><i class="n">4</i> It gets: your question only. Never your key or private fields.</div><div class="row"><span class="b">Allow contact</span><span class="b gh">Deny</span></div></div></div>
+          <div class="tr a"><div class="tr-h"><span class="k" style="color:#fff;opacity:.85">New, check yourself <i class="n" style="background:#fff;color:var(--open)">2</i></span><b>vendor-agent</b><span class="xs" style="color:#fff">agents.vendor.example</span></div>
+            <ul><li><span class="ok">✓</span>HTTPS</li><li><span class="ok">✓</span>Manifest found and valid</li><li><span class="wt">–</span>First visit: no digest to compare</li><li><span class="wt">–</span>Profile not claimed</li><li><span class="ok">✓</span>Not opted out</li><li><span class="wt">–</span>No history yet</li></ul>
+            <div class="ft"><div class="xs">It gets: your question only.</div><div class="row"><span class="b">Allow once</span><span class="b gh">Deny</span></div></div></div>
+          <div class="tr r"><div class="tr-h"><span class="k" style="color:#fff;opacity:.85">Do not trust <i class="n" style="background:#fff;color:var(--red)">3</i></span><b>sponsor-scout (changed)</b><span class="xs" style="color:#fff">ib-sponsor-scout.netlify.app</span></div>
+            <ul><li><span class="ok">✓</span>HTTPS</li><li><span class="no">✗</span>Network digest changed since 12 Dec</li><li><span class="no">✗</span>Asks for a tool it did not have before</li><li><span class="ok">✓</span>Owner claimed the profile</li><li><span class="no">✗</span>Past: 2 Guardian blocks this week</li></ul>
+            <div class="ft"><div class="row"><span class="b rd">Deny</span><span class="b tx">Allow anyway?</span></div></div></div>
+        </div>
+        <p class="xs" style="margin:12px 0 0"><i class="n">5</i> Footer on every card: "We check what we can verify: origin, HTTPS, digest, claim status and our own logs. This does not prove the agent is honest."</p></div></div>
+      <div class="notes"><ol>
+        <li><i class="n">1</i><p>Green: every check passed.</p></li>
+        <li><i class="n">2</i><p>Amber: nothing wrong, but nothing to compare yet (first visit, unclaimed).</p></li>
+        <li><i class="n">3</i><p>Red: digest changed or past bad behaviour. Deny is the main button. This is the demo moment "a tampered peer gets a red card".</p></li>
+        <li><i class="n">4</i><p>Always say what the outside agent will receive: no key, no <span class="code">sly_data</span>.</p></li>
+        <li><i class="n">5</i><p>Honest limits, from the plan: the UI must not claim more than the checks show.</p></li>
+      </ol>
+      <h3>Data</h3><p>MCP <span class="code">ib-trust.verify_agent</span>; last seen digest; Guardian log.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== QUESTIONS -->
+  <section class="part" id="questions">
+    <div class="eyebrow">Part C</div>
+    <h2>Questions for team review</h2>
+    <ol class="qs">
+      <li><b>Jury size.</b> 8.7.3 says four judges; 8.8 and the T1.7 test say five (adds local relevance on ILMU). Which one?</li>
+      <li><b>Who builds the UI of the chat panel and trust card?</b> They sit in #23 and #28, outside the frontend tickets. Proposal: the agent ticket gives the events and data, the frontend builds the panel and card from these sketches.</li>
+      <li><b>Book a mentor (S17) and email alert settings (S18)</b> are in section 09 but no ticket names them. Add them to #31?</li>
+      <li><b>Talent pool (S26)</b> is in section 09 for organisers but not in today's HTML. Keep it (which ticket?) or cut it?</li>
+      <li><b>Red trust card:</b> keep a small "Allow anyway" link, or block contact completely?</li>
+      <li><b>Agent graph place:</b> tab inside the chat panel, its own full-screen page, or both (full screen for the video)?</li>
+      <li><b>Company side of My agent:</b> same card with a budget ceiling and up to 3 rounds, or its own screen?</li>
+    </ol>
+  </section>
+
+  <p class="foot">T0.7 · draft for team review · 11 Dec 2026 · sources: <a href="plan.html">plan.html</a> sections 08–09 and 13. Sketch data is made up.</p>
+</main>
+</body></html>
