@@ -18,6 +18,9 @@ Rule: AppSheet tables are a reference, not a contract. Names are snake_case, ids
 
 ## 2. Roles and access (RLS summary)
 
+Implemented in `supabase/migrations/20261212000100_rls.sql` (T1.1), tested per role by `supabase/tests/rls.test.mjs`.
+Other people's profiles are read through the `profile_cards` view, which has no email column.
+
 Roles in `user_roles.role`: `student`, `mentor`, `client`, `expert`, `partner`, `admin`. A user can have several. `mode` (competition / mentor) is a preference, not a role.
 
 | Who | Can read | Can write |
@@ -121,7 +124,8 @@ Roles in `user_roles.role`: `student`, `mentor`, `client`, `expert`, `partner`, 
 
 | Table | Columns | From |
 | --- | --- | --- |
-| `experts` | id, code, name, title, university, faculty, department, fields text[], email, profile_url, openalex_id, h_index, citations, works_count, students_supervised, industry_grants, claimed_by, open_to_industry, hidden, source, last_crawled | Experts |
+| `experts` | id, code, name, title, university, faculty, department, fields text[], profile_url, openalex_id, h_index, citations, works_count, students_supervised, industry_grants, claimed_by, open_to_industry, hidden, source, last_crawled | Experts |
+| `expert_contacts` | expert_id (pk), email | Experts.email, split out (T1.1): no RLS policy, so only the server (Guardian + Messenger) reads it |
 | `publications` | id, expert_id, title, year, venue, citations, doi | Publications |
 | `grants` | id, expert_id, year, title, type, amount_rm, role, source | Grants |
 | `expert_embeddings` | expert_id (pk), embedding vector(768), fingerprint | Experts.fingerprint (pgvector) |

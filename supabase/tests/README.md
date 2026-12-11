@@ -11,3 +11,12 @@ node migrations.test.mjs ../migrations
 ```
 
 It prints PASS/FAIL per check and exits with 1 if anything fails.
+
+# RLS test (T1.1)
+
+Acts as each role the way the Supabase API does (anon, student, mentor, client, expert, partner, admin)
+and checks what each one can read and write.
+
+```sh
+node rls.test.mjs ../migrations
+```
