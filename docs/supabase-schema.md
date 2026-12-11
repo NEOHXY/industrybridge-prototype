@@ -10,7 +10,7 @@ Rule: AppSheet tables are a reference, not a contract. Names are snake_case, ids
 | --- | --- | --- |
 | D1 | AppSheet has "Client" (Bridge Match) and "Organizer" (runs hackathons) as separate settings. | One role `client`: a company that posts problems can also run a hackathon (that is how the demo uses it). |
 | D2 | A person is spread over Members, Mentors, UserState, OrgMembers by email. | One `profiles` row per login. Members, Mentors etc. point at `profiles.id`. |
-| D3 | Members has `team_id` and `program_id`, so one student = one team. | `team_members` join table: a student can be in a different team in each program. |
+| D3 | Members has `team_id` and `program_id`, so one student = one team. | **Decided 11 Dec.** `team_members` join table: a student can join several programs, with a different team in each. Inside one program a person is in at most one team (unique `program_id + user_id`, enforced by the database). A program can also set `exclusive = true`: then `register_team` refuses anyone who is already in another exclusive program whose dates overlap. |
 | D4 | Solvers (experts, companies) open the Bid Room without logging in. | Keep it: signed link tokens (HMAC with `LINK_SECRET`), checked in the `bridge` Edge Function. Experts may later claim a login. |
 | D5 | Ids | Keep readable codes where people see them (`CH001`, `P001`, receipt `IB-xxxx`): a `code text unique` column next to the uuid. |
 | D6 | Images stored as base64 in cells (posters, avatars) | Supabase Storage buckets: `avatars`, `covers`, `certificates`, `evidence`, `cv`, `event-photos`. Tables keep the path. |
@@ -44,7 +44,7 @@ Roles in `user_roles.role`: `student`, `mentor`, `client`, `expert`, `partner`, 
 
 | Table | Columns | From |
 | --- | --- | --- |
-| `programs` | id, code, name, host_org, host_id → profiles, theme, description, tracks text[], skills text[], format, status (draft/open/closed/archived), deadline_registration, deadline_submission, prize_pool_rm, min_team_size, max_team_size, cover_path, source_url, source_platform, confidence, last_checked, review_status, claimed_by, hidden_reason, sponsor_topic, sponsor_topic2, photos_url, certs_issued_at, challenge_id → challenges (when launched from Bridge Match) | Programs (28 real columns) |
+| `programs` | id, code, name, host_org, host_id → profiles, theme, description, tracks text[], skills text[], format, status (draft/open/closed/archived), deadline_registration, deadline_submission, prize_pool_rm, min_team_size, max_team_size, exclusive (default false: true = no overlapping exclusive programs), cover_path, source_url, source_platform, confidence, last_checked, review_status, claimed_by, hidden_reason, sponsor_topic, sponsor_topic2, photos_url, certs_issued_at, challenge_id → challenges (when launched from Bridge Match) | Programs (28 real columns) |
 | `ai_plans` | id, program_id, created_by, program_name, brief, theme, duration_weeks, format, prize_rm, objective, milestones jsonb, status (generating/ready/failed) | AI_Plans |
 | `modules` | id, program_id, title, description, video_url, duration_min, order_num, is_locked, category | Modules |
 | `program_resources` | id, program_id, title, kind, url, file_path, sort_order, note, created_by | Program_Resources |
@@ -57,7 +57,7 @@ Roles in `user_roles.role`: `student`, `mentor`, `client`, `expert`, `partner`, 
 | Table | Columns | From |
 | --- | --- | --- |
 | `teams` | id, code, program_id, team_name, university, status, leader_id → profiles, registered_at | Teams |
-| `team_members` | team_id, user_id, role, joined_at, pk (team_id, user_id) | Members.team_id |
+| `team_members` | team_id, program_id (copied from the team), user_id, role, joined_at, pk (team_id, user_id), unique (program_id, user_id) | Members.team_id |
 | `tasks` | id, team_id, program_id, title, description, due_date, status, priority, assigned_to, completed_at, hours, start_hour, mentor_slot_id | Tasks |
 | `submissions` | id, team_id, program_id, round, title, description, app_url, video_url, evidence_path, submitted_by, submitted_at, status, receipt_code (unique, generated on insert) | Submissions |
 | `scores` | id, submission_id, judge_id, innovation, creativity, functionality, total (generated = sum), comments, recommendation (advance/hold/reject), source (human/ai), judged_at | Scores |
