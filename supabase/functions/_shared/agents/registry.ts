@@ -1,6 +1,7 @@
 // job kind -> agent. Real agents (scoper, matchmaker, jury…) are added by #15 and #16.
 import type { AgentDef } from "./framework.ts";
 import { embedExperts } from "./embed_experts.ts";
+import { juryPanel } from "./jury.ts";
 
 export const dummyEcho: AgentDef = {
   name: "dummy_echo",
@@ -19,4 +20,5 @@ export const dummyEcho: AgentDef = {
 export const AGENTS: Record<string, AgentDef> = {
   "dummy.echo": dummyEcho,
   "embed.experts": embedExperts,
+  "jury.panel": juryPanel,
 };

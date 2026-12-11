@@ -58,5 +58,22 @@ const [ex2] = await rows(`insert into public.experts (name) values ('Dr. B') ret
 try { await db.query(`insert into public.expert_embeddings (expert_id) values ($1)`, [ex2.id]); check(false, 'row with no vector refused'); }
 catch (e) { check(/some_vector/.test(e.message), 'row with no vector refused'); }
 
+// #16: AI jury request
+const HOST = '00000000-0000-0000-0000-0000000000a1', OTHER = '00000000-0000-0000-0000-0000000000b2';
+await db.query(`insert into auth.users (id, email) values ($1, 'host@x.my'), ($2, 'other@x.my')`, [HOST, OTHER]);
+const [jp] = await rows(`insert into public.programs (name, status, host_id) values ('Jury demo', 'open', $1) returning id`, [HOST]);
+const [jt] = await rows(`insert into public.teams (program_id, team_name) values ($1, 'J') returning id`, [jp.id]);
+const [js] = await rows(`insert into public.submissions (team_id, program_id, title) values ($1, $2, 'Y') returning id, is_public`, [jt.id, jp.id]);
+check(js.is_public === false, 'submissions are private by default');
+const as = async (uid, sql, p) => { await db.exec(`select set_config('request.jwt.claim.sub', '${uid}', false)`); return rows(sql, p); };
+let refused = false;
+try { await as(OTHER, `select public.request_jury($1)`, [js.id]); } catch (e) { refused = /only the program host/.test(e.message); }
+check(refused, 'request_jury refused for someone who does not host the program');
+const [{ request_jury: j1 }] = await as(HOST, `select public.request_jury($1)`, [js.id]);
+const [{ request_jury: j2 }] = await as(HOST, `select public.request_jury($1)`, [js.id]);
+check(j1 && j1 === j2, 'host can request; a second request reuses the pending job');
+await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+check((await rows(`select relname from pg_class where relname = 'ai_jury_reviews' and relrowsecurity`)).length === 1, 'RLS on ai_jury_reviews');
+
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
