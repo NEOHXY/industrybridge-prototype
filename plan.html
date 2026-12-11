@@ -1301,7 +1301,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <li>The program page fills in live as each agent finishes; the organiser edits and publishes (action <code>publish_program</code>).</li>
 <li>Demo moment: an empty page becomes a complete program page in under a minute.</li>
 </ul>
-<p><strong>Constraints:</strong> about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so <code>llm()</code> runs at most 3 at a time. Poster images: Gemini image generation may not be in the free tier; fallback is a template poster from the existing HTML with generated text. Facts such as dates, prizes and sponsor names must come from <code>search_library</code> or the organiser, never invented; a draft is never published without the organiser's action. The <code>sponsor-scout</code> peer part waits for Phase 2. Week 1 (about 1.5 days).</p>
+<p><strong>Constraints:</strong> about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so <code>llm()</code> runs at most 3 at a time. Poster images: Cloudflare FLUX.1 schnell is free (about 170 images a day) and draws background art only, because image models misspell text; titles, dates and prizes are overlaid in HTML. Fallbacks: Hugging Face, Pollinations, then the existing HTML template. Facts such as dates, prizes and sponsor names must come from <code>search_library</code> or the organiser, never invented; a draft is never published without the organiser's action. The <code>sponsor-scout</code> peer part waits for Phase 2. Week 1 (about 1.5 days).</p>
 <h4 id="875-red-team-and-trust-card">8.7.5 Red team and trust card</h4>
 <ul>
 <li><strong>Trust card:</strong> before our runtime loads any outside agent, <code>verify_agent</code> checks the origin, HTTPS, the manifest and network digest (SRI) against the last seen copy, whether the owner claimed the profile, opt-out status and past behaviour (refused offers, Guardian blocks). The result shows as a card the user sees before approving the contact.</li>
@@ -1391,7 +1391,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 </tr>
 <tr>
 <td>Cloudflare Workers AI</td>
-<td>Llama and other open models, flux image model</td>
+<td>Llama and other open models, FLUX.1 schnell image model (about 58 neurons per 1024×1024 image at 4 steps, so about 170 free images a day; resets 08:00 MYT)</td>
 <td>10K neurons a day; account already exists</td>
 <td>no</td>
 </tr>
@@ -1507,10 +1507,10 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <tr>
 <td><code>ib:image</code></td>
 <td>poster image</td>
-<td>Cloudflare flux</td>
+<td>Cloudflare FLUX.1 schnell (background art only; all text overlaid in HTML)</td>
 <td>—</td>
 <td>—</td>
-<td>template poster from the existing HTML</td>
+<td>Hugging Face Inference (FLUX or SDXL, free monthly credit), then Pollinations (no key, rate-limited), then the template poster from the existing HTML</td>
 </tr>
 <tr>
 <td><code>ib:redteam</code></td>
