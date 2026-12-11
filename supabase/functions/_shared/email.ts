@@ -2,7 +2,7 @@
 //
 // Secrets (Supabase → Edge Functions → Secrets):
 //   BREVO_API_KEY   required
-//   EMAIL_SENDER    optional, the Brevo-verified sender address (default below)
+//   BREVO_SENDER_EMAIL  optional, the Brevo-verified sender address (default below; EMAIL_SENDER also read)
 //   DEMO_MODE       "true" (default) redirects EVERY email to DEMO_INBOX; set "false" only for real users
 //   DEMO_INBOX      required while DEMO_MODE is on: the team inbox that receives every demo email
 //
@@ -36,7 +36,7 @@ export async function sendEmail(e: Email, db: SupabaseClient = admin()): Promise
   const demo = (Deno.env.get('DEMO_MODE') ?? 'true').toLowerCase() !== 'false';
   const inbox = Deno.env.get('DEMO_INBOX') ?? '';
   const key = Deno.env.get('BREVO_API_KEY') ?? '';
-  const sender = Deno.env.get('EMAIL_SENDER') ?? DEFAULT_SENDER;
+  const sender = Deno.env.get('BREVO_SENDER_EMAIL') ?? Deno.env.get('EMAIL_SENDER') ?? DEFAULT_SENDER;
 
   if (e.ref) {
     const { data } = await db.from('email_log').select('id').eq('ref', e.ref).is('error', null).limit(1);
