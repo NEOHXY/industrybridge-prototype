@@ -83,7 +83,17 @@ class Gate {
   }
 }
 
-export function createLlm(deps: RouterDeps) {
+/** Other names the team uses for the same secret (Supabase secret names). */
+const ALIASES: Record<string, string[]> = {
+  CF_API_TOKEN: ["CLOUDFLARE_API_TOKEN"],
+  CF_ACCOUNT_ID: ["CLOUDFLARE_ACCOUNT_ID"],
+};
+
+export function createLlm(rawDeps: RouterDeps) {
+  const deps: RouterDeps = {
+    ...rawDeps,
+    env: (n) => rawDeps.env(n) || ALIASES[n]?.map((a) => rawDeps.env(a)).find(Boolean),
+  };
   const f = deps.fetch ?? fetch;
   const now = deps.now ?? Date.now;
   const timeoutMs = deps.timeoutMs ?? ROUTER.timeoutMs;

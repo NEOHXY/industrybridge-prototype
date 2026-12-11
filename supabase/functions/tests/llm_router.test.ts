@@ -193,6 +193,14 @@ Deno.test("jury: every judge chain has a non-training model, so private work can
   }
 });
 
+Deno.test("Cloudflare secrets also work as CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID", async () => {
+  const seen: any[] = [];
+  const env: Record<string, string> = { CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "acc2" };
+  const r = await createLlm({ store: new MemoryStore(), env: (k) => env[k], fetch: mockFetch({}, seen) })({ jobClass: "ib:fast", prompt: "hi" });
+  assertEquals(r.provider, "cloudflare");
+  assert(seen[0].url.includes("/accounts/acc2/"));
+});
+
 // ---------- jobs worker ----------
 
 Deno.test("worker: dummy agent runs, writes agent_runs and links ai_calls; 429 falls back", async () => {

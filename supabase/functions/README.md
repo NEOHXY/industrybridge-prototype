@@ -14,7 +14,7 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 
 ## Secrets (Dashboard → Edge Functions → Secrets)
 
-`GROQ_API_KEY`, `GEMINI_API_KEY`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `ILMU_API_KEY`, `BREVO_API_KEY`, `WORKER_SECRET` (any long random string). A missing key just removes that provider from every chain.
+`GROQ_API_KEY`, `GEMINI_API_KEY`, `CF_API_TOKEN` and `CF_ACCOUNT_ID` (or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`), `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `ILMU_API_KEY`, `BREVO_API_KEY`, `WORKER_SECRET` (any long random string). A missing key just removes that provider from every chain.
 
 ## Deploy and run
 
