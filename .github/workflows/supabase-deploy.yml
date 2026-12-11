@@ -55,7 +55,7 @@ jobs:
             [ -f "$d/index.ts" ] || continue
             flag=""; case " $NO_JWT " in *" $f "*) flag="--no-verify-jwt";; esac
             echo "deploy $f $flag"
-            supabase functions deploy "$f" $flag --project-ref "$PROJECT_REF"
+            supabase functions deploy "$f" $flag --yes --project-ref "$PROJECT_REF"
           done
       - name: Test every provider (llm-ping)
         env:
