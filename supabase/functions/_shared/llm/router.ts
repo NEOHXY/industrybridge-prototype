@@ -6,7 +6,7 @@
 // - caches by prompt hash; logs every attempt to ai_calls
 
 import {
-  ALWAYS_CONFIDENTIAL, CHAINS, JobClass, ModelRef, PROVIDERS, ROUTER,
+  ALWAYS_CONFIDENTIAL, CHAINS, EMBED_CHAIN, EmbedModel, JobClass, ModelRef, PROVIDERS, ROUTER,
 } from "./config.ts";
 import type { RouterStore } from "./store.ts";
 import { extractJson, Schema, validate } from "./validate.ts";
@@ -58,6 +58,25 @@ export class LlmError extends Error {
     /** "quota_wait": every model was skipped for limits; the caller should retry later. */
     public code: "quota_wait" | "all_failed",
   ) { super(message); }
+}
+
+export interface EmbedRequest {
+  texts: string[];
+  /** Confidential text never goes to a provider that trains on data. */
+  confidential?: boolean;
+  models?: EmbedModel[];
+  ctx?: LlmRequest["ctx"];
+}
+
+export interface EmbedResult {
+  vectors: number[][];
+  provider: string;
+  model: string;
+  dims: number;
+  /** Which column the vectors belong in. */
+  column: EmbedModel["column"];
+  fallback: boolean;
+  attempts: Attempt[];
 }
 
 export interface RouterDeps {
@@ -175,7 +194,69 @@ export function createLlm(rawDeps: RouterDeps) {
     }
   }
 
-  return async function llm(req: LlmRequest): Promise<LlmResult> {
+  /** Logging never breaks a call: a failed log write is reported and dropped. */
+  function makeLog(jobClass: string, ctx: LlmRequest["ctx"]) {
+    return async (row: Omit<Parameters<RouterStore["logCall"]>[0], "job_class" | "agent_run_id" | "job_id" | "agent">) => {
+      try {
+        await deps.store.logCall({
+          ...row, job_class: jobClass,
+          agent_run_id: ctx?.agentRunId ?? null, job_id: ctx?.jobId ?? null, agent: ctx?.agent ?? null,
+        });
+      } catch (e) {
+        console.error("ai_calls log failed:", (e as Error).message);
+      }
+    };
+  }
+
+  async function embed(req: EmbedRequest): Promise<EmbedResult> {
+    const chain = req.models ?? EMBED_CHAIN;
+    const log = makeLog("ib:embed", req.ctx);
+    const attempts: Attempt[] = [];
+    let tried = 0;
+    for (let i = 0; i < chain.length; i++) {
+      const m = chain[i];
+      const skip = await skipReason(m, !!req.confidential);
+      if (skip) { attempts.push({ provider: m.provider, model: m.model, outcome: "skipped", reason: skip }); continue; }
+      tried++;
+      const p = PROVIDERS[m.provider];
+      const base = p.baseUrl.replace("{CF_ACCOUNT_ID}", deps.env("CF_ACCOUNT_ID") ?? "");
+      const body: Record<string, unknown> = { model: m.model, input: req.texts };
+      if (m.provider === "gemini") body.dimensions = m.dims;
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), timeoutMs);
+      const t0 = now();
+      let status = 0, error: string | null = null, vectors: number[][] = [], tokens: number | null = null;
+      try {
+        const res = await gate.run(() => f(`${base}/embeddings`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${deps.env(p.keyEnv)}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body), signal: ctl.signal,
+        }));
+        status = res.status;
+        if (!res.ok) error = `HTTP ${res.status} ${(await res.text().catch(() => "")).slice(0, 300)}`;
+        else {
+          const data = await res.json();
+          vectors = [...(data?.data ?? [])].sort((a: any, b: any) => (a.index ?? 0) - (b.index ?? 0)).map((d: any) => d.embedding);
+          tokens = data?.usage?.prompt_tokens ?? data?.usage?.total_tokens ?? null;
+          if (vectors.length !== req.texts.length) error = `got ${vectors.length} vectors for ${req.texts.length} texts`;
+          else if (vectors.some((v) => !Array.isArray(v) || v.length !== m.dims)) error = `wrong dimensions (want ${m.dims})`;
+        }
+      } catch (e) {
+        error = (e as Error)?.name === "AbortError" ? `timeout ${timeoutMs}ms` : `network: ${(e as Error).message}`;
+      } finally { clearTimeout(timer); }
+      await log({
+        provider: m.provider, model: m.model, ms: now() - t0, cached: false, fallback: i > 0,
+        attempt: tried, status, tokens_in: tokens, tokens_out: 0, ...(error ? { error } : {}),
+      });
+      if (error) { attempts.push({ provider: m.provider, model: m.model, outcome: "error", reason: error, status }); continue; }
+      attempts.push({ provider: m.provider, model: m.model, outcome: "ok", status });
+      return { vectors, provider: m.provider, model: m.model, dims: m.dims, column: m.column, fallback: i > 0, attempts };
+    }
+    const quota = tried === 0 && attempts.some((a) => /limit|cooldown|budget|credit/.test(a.reason ?? ""));
+    throw new LlmError(quota ? "waiting for quota" : "all embedding models failed", attempts, quota ? "quota_wait" : "all_failed");
+  }
+
+  async function llm(req: LlmRequest): Promise<LlmResult> {
     const confidential = !!req.confidential || ALWAYS_CONFIDENTIAL.includes(req.jobClass);
     const chain = req.models ?? CHAINS[req.jobClass];
     if (!chain?.length) throw new Error(`unknown job class ${req.jobClass}`);
@@ -192,14 +273,7 @@ export function createLlm(rawDeps: RouterDeps) {
       });
     }
 
-    const log = (row: Omit<Parameters<RouterStore["logCall"]>[0], "job_class" | "agent_run_id" | "job_id" | "agent">) =>
-      deps.store.logCall({
-        ...row,
-        job_class: req.jobClass,
-        agent_run_id: req.ctx?.agentRunId ?? null,
-        job_id: req.ctx?.jobId ?? null,
-        agent: req.ctx?.agent ?? null,
-      });
+    const log = makeLog(req.jobClass, req.ctx);
 
     const hash = req.cache ? await sha256(JSON.stringify({ c: req.jobClass, messages, s: req.schema ?? null, m: chain })) : null;
     if (hash) {
@@ -265,7 +339,9 @@ export function createLlm(rawDeps: RouterDeps) {
       attempts,
       allSkippedForLimits ? "quota_wait" : "all_failed",
     );
-  };
+  }
+
+  return Object.assign(llm, { embed });
 }
 
 export type Llm = ReturnType<typeof createLlm>;

@@ -1,7 +1,9 @@
 // Agent framework (PLAN.md 8): a job goes into `jobs`; the worker runs it;
 // each step writes `agent_runs`; each model call writes `ai_calls` (via llm()).
 
-import { Llm, LlmError, LlmRequest, LlmResult } from "../llm/router.ts";
+import { EmbedRequest, EmbedResult, Llm, LlmError, LlmRequest, LlmResult } from "../llm/router.ts";
+import type { Db } from "../db.ts";
+import type { SendEmail } from "../email/send.ts";
 
 export interface Job {
   id: string;
@@ -15,6 +17,10 @@ export interface AgentContext {
   runId: string;
   /** llm() with this run's ids filled in, so every call is linked in ai_calls. */
   llm: (req: Omit<LlmRequest, "ctx">) => Promise<LlmResult>;
+  embed: (req: Omit<EmbedRequest, "ctx">) => Promise<EmbedResult>;
+  /** Service-role database access (worker only). */
+  db: Db;
+  sendEmail: SendEmail;
 }
 
 export interface AgentDef {
@@ -39,7 +45,7 @@ export interface WorkerResult { id: string; kind: string; status: "done" | "fail
 
 /** One worker tick: claim due jobs and run each one's agent. */
 export async function runWorker(
-  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; now?: () => number },
+  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; db?: Db; sendEmail?: SendEmail; now?: () => number },
   max = 5,
 ): Promise<WorkerResult[]> {
   const now = deps.now ?? Date.now;
@@ -61,9 +67,14 @@ export async function runWorker(
       program_id: (p.program_id as string) ?? null,
       is_demo: !!p.is_demo,
     });
+    const runCtx = { agentRunId: runId, jobId: job.id, agent: def.name };
+    const missing = (what: string) => () => { throw new Error(`${what} not available in this worker`); };
     const ctx: AgentContext = {
       job, runId,
-      llm: (req) => deps.llm({ ...req, ctx: { agentRunId: runId, jobId: job.id, agent: def.name } }),
+      llm: (req) => deps.llm({ ...req, ctx: runCtx }),
+      embed: (req) => deps.llm.embed({ ...req, ctx: runCtx }),
+      db: deps.db ?? new Proxy({} as Db, { get: () => missing("db") }),
+      sendEmail: deps.sendEmail ?? (missing("sendEmail") as unknown as SendEmail),
     };
     try {
       const output = await def.run(p, ctx);

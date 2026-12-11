@@ -50,5 +50,23 @@ check((await rows(`select * from public.ai_cache`)).length === 1, 'ai_cache upse
 const rls = await rows(`select relname from pg_class where relname in ('ai_cache') and relrowsecurity`);
 check(rls.length === 1, 'RLS on ai_cache');
 
+// #14: a new submission queues its receipt job
+const [prog] = await rows(`insert into public.programs (name, status) values ('Demo', 'open') returning id`);
+const [tm] = await rows(`insert into public.teams (program_id, team_name) values ($1, 'T') returning id`, [prog.id]);
+const [sub] = await rows(`insert into public.submissions (team_id, program_id, title) values ($1, $2, 'X') returning id`, [tm.id, prog.id]);
+const rj = await rows(`select payload from public.jobs where kind = 'email.receipt'`);
+check(rj.length === 1 && rj[0].payload.submission_id === sub.id, 'submission insert queues email.receipt job');
+
+// #11: bge-m3 fallback vector in its own column; a row needs at least one vector
+const [ex] = await rows(`insert into public.experts (name) values ('Dr. A') returning id`);
+await db.query(`insert into public.expert_embeddings (expert_id, embedding_bge, model) values ($1, $2, 'bge-m3')`, [ex.id, '[' + Array(1024).fill(0.01).join(',') + ']']);
+check(true, '1024-dim bge-m3 vector stored in embedding_bge');
+const [ex2] = await rows(`insert into public.experts (name) values ('Dr. B') returning id`);
+try { await db.query(`insert into public.expert_embeddings (expert_id) values ($1)`, [ex2.id]); check(false, 'row with no vector refused'); }
+catch (e) { check(/some_vector/.test(e.message), 'row with no vector refused'); }
+await db.exec(`insert into public.optouts (email) values ('Out@X.my')`);
+const [{ o }] = await rows(`select public.is_opted_out('out@x.my') o`);
+check(o === true, 'is_opted_out is case-insensitive');
+
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
