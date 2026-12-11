@@ -409,7 +409,19 @@ Rule for every feature: **MCP reads, registered actions write** (the runtime ask
 - The program page fills in live as each agent finishes; the organiser edits and publishes (action `publish_program`).
 - Demo moment: an empty page becomes a complete program page in under a minute.
 
-**Constraints:** about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so `llm()` runs at most 3 at a time. Poster images: Cloudflare FLUX.1 schnell is free (about 170 images a day) and draws background art only, because image models misspell text; titles, dates and prizes are overlaid in HTML. Fallbacks: Hugging Face, Pollinations, then the existing HTML template. Facts such as dates, prizes and sponsor names must come from `search_library` or the organiser, never invented; a draft is never published without the organiser's action. The `sponsor-scout` peer part waits for Phase 2. Week 1 (about 1.5 days).
+**Constraints:** about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so `llm()` runs at most 3 at a time. Poster images: see the poster pipeline below. Facts such as dates, prizes and sponsor names must come from `search_library` or the organiser, never invented; a draft is never published without the organiser's action. The `sponsor-scout` peer part waits for Phase 2. Week 1 (about 1.5 days).
+
+**Poster pipeline (part of 8.7.4): five agents**
+
+1. **art\_director** reads the program and the organiser's wishes; outputs a design brief: layout, palette (from sponsor brand colours), style, image prompt, and which words the image model draws (headline and tagline, at most 4–5 English words) versus which go in as HTML (dates, prize, link, sponsor names). Model: `ib:design`.
+2. **title\_artist** draws background and headline together: 3 drafts with FLUX.2 klein 4B; after QA passes, the chosen draft is re-rendered as the final with Leonardo Phoenix 1.0 (or Gemini image if it is free, see below). Chinese headlines use Qwen-Image if a ModelScope account is available, otherwise HTML.
+3. **decorator** adds SVG icons and shapes (Lucide/Tabler, open licence). Sponsor logos are only the uploaded originals, never generated.
+4. **typesetter** sets the small text in HTML: colours and font picked to match the image (Google Fonts, free licence), auto-fit sizes, safe area, contrast backing when needed.
+5. **qa\_reviewer** renders the poster to PNG in the browser, then: code checks (contrast WCAG 4.5:1, nothing outside the frame, every fact equals the database); a vision model (`ib:public-bulk` vision: Gemini flash-lite, fallback Cloudflare Llama vision) reads the drawn words and compares them letter by letter with the brief, and flags stray garbled text, text over the main subject or unsafe content. A failure goes back to the agent at fault (new seed, new backing, new layout); at most 3 tries, then the headline falls back to HTML. The organiser approves the final.
+
+One set of layers exports to IG square, story and A4 sizes, and the HTML text stays editable.
+
+**Constraints:** Cloudflare's 10K free neurons a day are shared by all Workers AI models: FLUX.2 klein 4B costs about 104 neurons per 1024×1024 image (about 96 a day), Phoenix about 2,300 (about 4 a day), so Phoenix is used only for finals and demo-day finals are reserved. Gemini image ("Nano Banana") free-tier access is reported both ways in 2026: check in AI Studio in Phase 0 (T0.4); if free it becomes the title\_artist primary. Qwen-Image via ModelScope (free, about 2,000 calls a day, best at Chinese and multi-line text) needs Alibaba Cloud real-name verification, usually a China phone number, and is non-commercial only. All quota figures are estimates from published prices; measure them in T0.4.
 
 #### 8.7.5 Red team and trust card
 
@@ -454,7 +466,7 @@ Every LLM call goes through one router: the `llm()` helper in Edge Functions, wh
 | --- | --- | --- | --- |
 | Groq | gpt-oss-120b, gpt-oss-20b, qwen3.8-27b, prompt-guard-2, gpt-oss-safeguard-20b | 30 RPM, 1,000 req and 200K tokens a day per model; prompt-guard 14,400 a day. Reported cut to 10 RPM / 100 a day from Dec 14 | no |
 | Google Gemini | flash-lite, flash, gemini-embedding-001, Search grounding | flash-lite 15 RPM, flash 5 RPM; per project; resets 16:00 MYT | yes (free tier) |
-| Cloudflare Workers AI | Llama and other open models, FLUX.1 schnell image model (about 58 neurons per 1024×1024 image at 4 steps, so about 170 free images a day; resets 08:00 MYT) | 10K neurons a day; account already exists | no |
+| Cloudflare Workers AI | Llama and other open models, image models FLUX.2 klein 4B (about 96 free images a day), Leonardo Phoenix 1.0 (best text, about 4 a day), FLUX.1 schnell (about 170 a day); neurons shared by all models, reset 08:00 MYT | 10K neurons a day; account already exists | no |
 | ILMU (YTL) | ILMU | 1M tokens (celine's credit); OpenAI-compatible at api.ilmu.ai/v1; models ilmu-v3.1, ilmu-mini-v3.3 (cheap), bge-m3 embeddings, bge-reranker, web search; runs in Malaysia | no, unless we opt in (confirm on docs.ilmu.ai) |
 | Mistral | Mistral Small / Medium | about 1 request a second | yes (free tier) |
 | OpenRouter | `:free` models (DeepSeek, Qwen, …) | 20 RPM, 50 a day | depends on provider |
@@ -473,7 +485,7 @@ Every LLM call goes through one router: the `llm()` helper in Edge Functions, wh
 | `ib:search` | Vendor Scout, `search_companies_web` (anonymised keywords only) | Gemini flash-lite + Search | Gemini flash + Search | — | ILMU web search, then the verified partners list only; never invented names |
 | `ib:embed` | experts, programs, library, briefs | gemini-embedding-001 | ILMU bge-m3 (multilingual, good for Malay; separate column, own index) | — | keyword scoring (the old 0.35 keyword part) |
 | `ib:guard` | screen every incoming message for prompt injection; check outbound invites | Groq prompt-guard-2-86m (+ gpt-oss-safeguard for outbound) | prompt-guard-2-22m | — | code rules only; outbound held for a human when unsure |
-| `ib:image` | poster image | Cloudflare FLUX.1 schnell (background art only; all text overlaid in HTML) | — | — | Hugging Face Inference (FLUX or SDXL, free monthly credit), then Pollinations (no key, rate-limited), then the template poster from the existing HTML |
+| `ib:image` | poster image | Cloudflare FLUX.2 klein 4B drafts (headline drawn in), Leonardo Phoenix 1.0 for the final; Gemini image instead if its free tier is confirmed | — | — | FLUX.1 schnell (cheapest), Qwen-Image via ModelScope (Chinese), Hugging Face, Pollinations; headline in HTML after 3 failed QA tries |
 | `ib:redteam` | auditor attacks (own test data only) | Mistral | OpenRouter `:free` | Groq qwen3.8-27b | skip run, report |
 
 **Jury panel (8.7.3): one provider per judge**, so disagreement is real: sponsor = Gemini flash, technical = Groq qwen3.8-27b, UX = Cloudflare Llama, social impact = Mistral, local relevance = ILMU, chair = Groq gpt-oss-120b. If a judge's provider fails, that judge moves to the next free provider and is marked "substitute model" on the score card.
