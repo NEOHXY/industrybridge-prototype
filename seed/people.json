@@ -1,0 +1,127 @@
+{
+  "_about": "FICTIONAL demo people. Every name, bio and email here is made up for the demo; any likeness to a real person is chance. Emails use the reserved .test domain, so nothing can be delivered. The team claims these logins for the demo (see seed/README.md, 'Loader rules').",
+  "profiles": [
+    {
+      "ref": "S01", "full_name": "Aina Sofea Rahim", "email": "s01@demo.industrybridge.test",
+      "university": "Universiti Teknikal Malaysia Melaka", "title": "Year 3, Computer Engineering",
+      "bio": "Trains small vision models on a laptop GPU. Wants the Visual inspection track in the Smart Factory sprint. On campus in Melaka, free most evenings.",
+      "skills": ["Python", "PyTorch", "OpenCV", "YOLO"], "looking_for": ["hardware / camera rig", "pitch and business"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 1320, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S02", "full_name": "Muhammad Haziq Azman", "email": "s02@demo.industrybridge.test",
+      "university": "Universiti Teknikal Malaysia Melaka", "title": "Year 2, Mechatronics Engineering",
+      "bio": "Builds jigs, lighting and camera mounts; did his internship on an SMT line. Prefers the Visual inspection track. On campus in Melaka.",
+      "skills": ["Arduino", "ESP32", "SolidWorks", "industrial cameras", "lighting design"], "looking_for": ["ML / vision", "web app"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 860, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S03", "full_name": "Chong Mei Ling", "email": "s03@demo.industrybridge.test",
+      "university": "Universiti Teknikal Malaysia Melaka", "title": "Year 3, Software Engineering",
+      "bio": "Front-end and dashboards. Likes making tools operators actually use. Any track is fine; on campus in Melaka.",
+      "skills": ["React", "TypeScript", "Figma", "Supabase"], "looking_for": ["ML / vision", "hardware"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 1105, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S04", "full_name": "Wong Kai Xuan", "email": "s04@demo.industrybridge.test",
+      "university": "Universiti Teknikal Malaysia Melaka", "title": "Year 3, Technology Management",
+      "bio": "Pitches, budgets and talking to factory managers. Wants a problem with a clear cost saving. On campus in Melaka.",
+      "skills": ["pitching", "cost-benefit analysis", "Canva", "project management"], "looking_for": ["technical builders"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 940, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S05", "full_name": "Tan Jia Hui", "email": "s05@demo.industrybridge.test",
+      "university": "Universiti Sains Malaysia", "title": "Year 4, Computer Science",
+      "bio": "Time-series and anomaly detection. Wants the Predictive maintenance track. Based in Penang, joins online, can travel to Melaka for the final.",
+      "skills": ["Python", "scikit-learn", "time series", "anomaly detection", "SQL"], "looking_for": ["IoT / sensors", "UX"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 1480, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S06", "full_name": "Lee Wen Jie", "email": "s06@demo.industrybridge.test",
+      "university": "Universiti Teknologi Malaysia", "title": "Year 3, Electrical Engineering",
+      "bio": "Wires vibration and current sensors to MQTT. Wants the Predictive maintenance track. Johor Bahru, online on weekdays.",
+      "skills": ["IoT", "MQTT", "Raspberry Pi", "vibration sensors", "Node-RED"], "looking_for": ["data science", "business"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 1010, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S07", "full_name": "Daniel Raj Kumar", "email": "s07@demo.industrybridge.test",
+      "university": "Universiti Teknologi MARA", "title": "Year 2, Interactive Media",
+      "bio": "UX research and mobile UI. Has interviewed maintenance technicians before. Happy with Predictive maintenance or Energy. Online.",
+      "skills": ["UX research", "Figma", "Flutter", "user interviews"], "looking_for": ["data science", "IoT"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 720, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S08", "full_name": "Siti Aisyah Kamaruddin", "email": "s08@demo.industrybridge.test",
+      "university": "Universiti Teknologi MARA", "title": "Year 3, Business Administration",
+      "bio": "Market sizing and grant applications; won a retail sprint pitch before. Wants Predictive maintenance. Online, Shah Alam.",
+      "skills": ["pitching", "market research", "financial modelling", "Bahasa Melayu copywriting"], "looking_for": ["technical builders"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 1215, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S09", "full_name": "Arjun Nair", "email": "s09@demo.industrybridge.test",
+      "university": "Multimedia University", "title": "Year 3, Artificial Intelligence",
+      "bio": "Forecasting and optimisation. Wants the Energy track. Only free on weekends, so prefers a team that works online.",
+      "skills": ["Python", "forecasting", "optimisation", "pandas"], "looking_for": ["hardware", "UX", "pitch"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 990, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S10", "full_name": "Nurul Izzah Mohd Noor", "email": "s10@demo.industrybridge.test",
+      "university": "Politeknik Merlimau", "title": "Diploma Year 2, Electronic Engineering",
+      "bio": "Hands-on with power meters, PLCs and wiring panels. Wants a team that needs hardware hands; Energy track preferred. Melaka, on site.",
+      "skills": ["PLC", "power meters", "Modbus", "soldering", "wiring"], "looking_for": ["data science", "web app"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 650, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S11", "full_name": "Farah Hanim Zulkifli", "email": "s11@demo.industrybridge.test",
+      "university": "Universiti Malaya", "title": "Year 3, Software Engineering",
+      "bio": "Builds web dashboards with charts. Energy track preferred. Online, Kuala Lumpur.",
+      "skills": ["Vue", "Chart.js", "Node.js", "PostgreSQL"], "looking_for": ["data science", "hardware"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 880, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "S12", "full_name": "Kavitha Subramaniam", "email": "s12@demo.industrybridge.test",
+      "university": "Multimedia University", "title": "Year 2, Management",
+      "bio": "Sustainability reporting and pitching; interested in factory energy bills. Energy track. Melaka campus, online on weekdays.",
+      "skills": ["pitching", "ESG reporting", "Excel", "presentation design"], "looking_for": ["technical builders"],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 760, "account_type": "student", "is_demo": true
+    },
+    {
+      "ref": "M01", "full_name": "Hafiz Rahman (demo mentor)", "email": "m01@demo.industrybridge.test",
+      "university": null, "title": "Senior Test Engineer (fictional)",
+      "bio": "Fictional mentor: 12 years in electronics test and inspection. Mentors the Smart Factory sprint.",
+      "skills": ["AOI", "SMT", "test engineering", "six sigma"], "looking_for": [],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 0, "account_type": "mentor", "is_demo": true
+    },
+    {
+      "ref": "O01", "full_name": "Melaka Factory Futures Network (demo organiser)", "email": "o01@demo.industrybridge.test",
+      "university": null, "title": "Programme lead (fictional)",
+      "bio": "Fictional organiser that runs student programs with Melaka factories.",
+      "skills": [], "looking_for": [],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 0, "account_type": "client", "is_demo": true
+    },
+    {
+      "ref": "C01", "full_name": "Nadia Ismail (demo client)", "email": "c01@demo.industrybridge.test",
+      "university": null, "title": "Quality Manager, Kenanga Circuit Works (fictional)",
+      "bio": "Fictional client user who posts the factory challenge CH001.",
+      "skills": [], "looking_for": [],
+      "portfolio_url": null, "github_url": null, "linkedin_url": null, "xp_points": 0, "account_type": "client", "is_demo": true
+    }
+  ],
+  "user_roles": [
+    {"user_ref": "S01", "role": "student"}, {"user_ref": "S02", "role": "student"}, {"user_ref": "S03", "role": "student"},
+    {"user_ref": "S04", "role": "student"}, {"user_ref": "S05", "role": "student"}, {"user_ref": "S06", "role": "student"},
+    {"user_ref": "S07", "role": "student"}, {"user_ref": "S08", "role": "student"}, {"user_ref": "S09", "role": "student"},
+    {"user_ref": "S10", "role": "student"}, {"user_ref": "S11", "role": "student"}, {"user_ref": "S12", "role": "student"},
+    {"user_ref": "M01", "role": "mentor"},
+    {"user_ref": "O01", "role": "client"},
+    {"user_ref": "C01", "role": "client"}
+  ],
+  "user_prefs": [
+    {"user_ref": "S01", "mode": "competition", "alerts_on": true, "alert_topics": ["AI", "Industry 4.0"], "alert_format": "weekly", "alert_local_only": true, "alert_field": "engineering"},
+    {"user_ref": "S05", "mode": "competition", "alerts_on": true, "alert_topics": ["AI", "Data"], "alert_format": "weekly", "alert_local_only": false, "alert_field": "computing"},
+    {"user_ref": "S10", "mode": "competition", "alerts_on": true, "alert_topics": ["Industry 4.0", "Sustainability"], "alert_format": "daily", "alert_local_only": true, "alert_field": "engineering"}
+  ],
+  "mentors": [
+    {"user_ref": "M01", "organization": "Fictional electronics manufacturer", "expertise": "AOI, SMT process, test engineering", "mentor_type": "pro", "company_website": null, "verified": true}
+  ]
+}

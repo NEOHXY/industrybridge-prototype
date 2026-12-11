@@ -1,0 +1,122 @@
+{
+  "_about": "The one FICTIONAL factory challenge (CH001) and its FICTIONAL demo solvers. The company, its people, numbers and the demo solvers are made up. Real experts (experts.json) and real partners (partners.json) only appear in the shortlist; every invite, bid and negotiation in the demo goes to the fictional solvers below.",
+  "organisations": [
+    {"code": "ORG001", "name": "Kenanga Circuit Works Sdn Bhd (demo)", "reg_no": null, "official_email": "c01@demo.industrybridge.test", "domain": "demo.industrybridge.test", "verified": true, "plan": "starter", "is_demo": true}
+  ],
+  "org_members": [
+    {"org_code": "ORG001", "user_ref": "C01", "org_role": "owner"}
+  ],
+  "challenges": [
+    {
+      "code": "CH001", "org_code": "ORG001", "owner_ref": "C01",
+      "title": "Cut false calls on solder joint inspection without letting defects through",
+      "problem_text": "We assemble PCBs for automotive body electronics in Ayer Keroh, Melaka. On SMT line 3 the AOI machine flags about 6,000 solder joints per shift as suspect, but around 92% of them are fine. Two operators per shift re-check every flagged joint under a microscope, which takes most of their shift. Even so, three customer complaints in 2026 were real defects that got through: insufficient solder and bridging on 0.5 mm pitch QFP parts. We want a second opinion on the AOI images that halves the false calls with zero extra escapes. It must run on-premise: our customers' board designs are confidential and images cannot leave the plant. We can export a JPEG per flagged joint plus the AOI XML result, and we have about 18 months of images (roughly 250,000) that operators labelled pass or fail.",
+      "budget_band": "RM40,000-80,000", "deadline": "2027-03-31", "location_state": "Melaka", "confidentiality": "invited",
+      "status": "draft", "selected_track": null, "program_code": null,
+      "market_low": null, "market_high": null, "market_note": null, "bid_deadline": "2027-01-29",
+      "is_demo": true
+    }
+  ],
+  "experts": [
+    {
+      "code": "DX01", "name": "Dr. Lim Shu Fen (demo expert)", "title": "Senior Lecturer (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Industrial Vision Systems and Defect Detection", "Semi-supervised learning", "Edge AI"],
+      "email": "dx01@demo.industrybridge.test", "profile_url": null, "openalex_id": null,
+      "h_index": 14, "citations": 820, "works_count": 46, "students_supervised": 9, "industry_grants": 3,
+      "claimed_by_ref": null, "open_to_industry": true, "hidden": false, "source": "demo", "is_demo": true,
+      "_real_person": false,
+      "_agent_rules": {"topics": ["visual inspection", "defect detection"], "floor_price_rm": 42000, "may_answer_questions": true, "paused": false}
+    },
+    {
+      "code": "DX02", "name": "Assoc. Prof. Ravi Chandran (demo expert)", "title": "Associate Professor (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Electronic Packaging and Soldering Technologies", "Reliability"],
+      "email": "dx02@demo.industrybridge.test", "profile_url": null, "openalex_id": null,
+      "h_index": 21, "citations": 1650, "works_count": 98, "students_supervised": 15, "industry_grants": 6,
+      "claimed_by_ref": null, "open_to_industry": true, "hidden": false, "source": "demo", "is_demo": true,
+      "_real_person": false,
+      "_agent_rules": {"topics": ["soldering", "failure analysis"], "floor_price_rm": 30000, "may_answer_questions": true, "paused": false}
+    },
+    {
+      "code": "DX03", "name": "Dr. Amirul Hakim (demo expert, opted out)", "title": "Lecturer (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Computer vision", "Deep learning"],
+      "email": "dx03@demo.industrybridge.test", "profile_url": null, "openalex_id": null,
+      "h_index": 9, "citations": 310, "works_count": 22, "students_supervised": 4, "industry_grants": 1,
+      "claimed_by_ref": null, "open_to_industry": false, "hidden": false, "source": "demo", "is_demo": true,
+      "_real_person": false
+    }
+  ],
+  "publications": [
+    {"expert_ref": "DX01", "title": "Demo paper: Few-label anomaly detection for AOI images", "year": 2025, "venue": "Demo Journal (fictional)", "citations": 12, "doi": null, "is_demo": true},
+    {"expert_ref": "DX02", "title": "Demo paper: Bridging failures in fine-pitch QFP reflow", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 30, "doi": null, "is_demo": true}
+  ],
+  "partners": [
+    {
+      "code": "DP01", "company": "Lensa Automation (demo partner)", "website": null, "state": "Melaka", "size": "SME, 25 staff (fictional)",
+      "services": "Fictional system integrator: installs edge AI boxes next to AOI machines and connects them to the line's MES.",
+      "clients": "Fictional", "source": "demo", "verified": true, "claimed_by_ref": null, "hidden": false, "is_demo": true,
+      "_real_company": false,
+      "_agent_rules": {"topics": ["AOI integration", "edge AI"], "floor_price_rm": 60000, "may_answer_questions": true, "paused": false}
+    },
+    {
+      "code": "DP02", "company": "Pintar Vision Integrators (demo partner)", "website": null, "state": "Penang", "size": "startup, 8 staff (fictional)",
+      "services": "Fictional startup that sells a subscription inspection model and keeps the trained model as its own IP.",
+      "clients": "Fictional", "source": "demo", "verified": true, "claimed_by_ref": null, "hidden": false, "is_demo": true,
+      "_real_company": false,
+      "_agent_rules": {"topics": ["machine vision"], "floor_price_rm": 50000, "may_answer_questions": false, "paused": false}
+    }
+  ],
+  "partner_projects": [
+    {"partner_ref": "DP01", "title": "Demo: AOI false-call filter for a connector line", "client": "Fictional", "industry": "Electronics", "tech": "Edge GPU, CNN", "year": 2025, "team_size": 4, "source_url": null},
+    {"partner_ref": "DP02", "title": "Demo: Cloud vision API for a glove maker", "client": "Fictional", "industry": "Rubber products", "tech": "Cloud CNN", "year": 2024, "team_size": 3, "source_url": null}
+  ],
+  "optouts": [
+    {"email": "dx03@demo.industrybridge.test", "scope": "all", "topic": null, "reason": "Demo: opted out, so Guardian must block any invite."}
+  ],
+  "_staged_proposals": {
+    "_why": "Bids from the fictional solvers. Insert when CH001 reaches 'receiving' (Phase 1 shortcut, allowed only on is_demo challenges). In Phase 2 the personal agents make these offers instead.",
+    "proposals": [
+      {
+        "candidate_ref": "DX01", "challenge_code": "CH001", "bid_round": 1, "status": "submitted",
+        "approach": "16-week research project. Train a two-stage model on the 250,000 labelled AOI images: a small CNN that only clears obvious false calls, and anything uncertain still goes to an operator. Validate on 3 months of held-out images with escapes counted separately. Two final-year students join under supervision. Model runs on one GPU PC beside the line.",
+        "weeks": 16, "cost_rm": 48000, "team": "1 expert, 2 final-year students", "students": 2,
+        "payment_terms": "30% at start, 40% at validation report, 30% on handover", "ip_terms": "Factory owns the model and code; university may publish method without images",
+        "support_months": 3
+      },
+      {
+        "candidate_ref": "DP01", "challenge_code": "CH001", "bid_round": 1, "status": "submitted",
+        "approach": "10-week integration. Install an edge AI box next to the AOI on line 3, connect it to the AOI XML output, and fine-tune their existing false-call model on the factory's images on site. Operator screen shows a traffic light per joint. Includes a 4-week parallel run before switching.",
+        "weeks": 10, "cost_rm": 72000, "team": "1 project lead, 2 engineers", "students": 0,
+        "payment_terms": "50% at PO, 50% after parallel run", "ip_terms": "Factory owns the fine-tuned weights; base model licensed",
+        "support_months": 12
+      },
+      {
+        "candidate_ref": "DP02", "challenge_code": "CH001", "bid_round": 1, "status": "submitted",
+        "approach": "12 weeks. Subscription inspection model hosted by us; images are sent to our server for scoring. Monthly fee after the first year.",
+        "weeks": 12, "cost_rm": 58000, "team": "2 engineers", "students": 0,
+        "payment_terms": "100% upfront, then RM2,500 per month from month 13", "ip_terms": "Vendor keeps all model IP",
+        "support_months": 12
+      }
+    ]
+  },
+  "_expected": {
+    "_why": "Answer key for the 'story reads end to end' check and the T1.6 test. Agents may word things differently; the direction should match.",
+    "brief": {
+      "domain": "Electronics manufacturing / machine vision",
+      "keywords": ["AOI", "solder joint", "false call", "defect detection", "SMT", "QFP", "on-premise"],
+      "deliverables": ["second-opinion classifier on AOI images", "false-call and escape report on held-out data", "operator screen or MES hook"],
+      "readiness": "data ready (250k labelled images)",
+      "success_kpi": "false calls down 50% or more, zero extra escapes on held-out data"
+    },
+    "routes": {
+      "research": "high (about 75-90): open method question, lots of labelled data, local vision and soldering researchers exist",
+      "partner": "high (about 65-85): needs on-site integration and support",
+      "open": "medium-low (about 35-55): confidential images cannot go to a public hackathon; students could only use public PCB datasets",
+      "recommendation": "Research and Partner within 10 points of each other, so both are shown"
+    },
+    "market_range_rm": [40000, 80000],
+    "shortlist": "Experts EX001, EX002, EX003 (PCB / industrial defect detection) and EX005, EX006 (solder joints) near the top; EX007 and EX008 lower; DX01 and DX02 present; DX03 shortlisted but blocked by Guardian (opted out). Partners: DP01 and DP02 plus the real partners in partners.json.",
+    "guardian": "Real OpenAlex experts and real partners are not invited in the demo (not opted in; DEMO_MODE). DX03 is blocked by the opt-out. Only DX01, DX02, DP01, DP02 get invites.",
+    "compare": "DP02 must lose points: images leave the plant (breaks the on-premise rule) and the vendor keeps the IP. DX01 is cheapest with factory-owned IP but slowest; DP01 is fastest with the longest support but at the top of the budget. A good analyst ranks DX01 and DP01 close and flags DP02's rule break.",
+    "negotiation_phase2": "Client counters DP01 at RM62,000: above DP01's floor (RM60,000), so its agent may accept or counter. A counter to DX01 at RM40,000 is under DX01's floor (RM42,000), so its agent must refuse."
+  }
+}
