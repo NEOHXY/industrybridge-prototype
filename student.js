@@ -54,7 +54,7 @@
       team: r.min_team_size && r.max_team_size ? `Teams of ${r.min_team_size}–${r.max_team_size}` : 'Solo or team',
       format: (FORMAT[r.format] || r.format || 'Online') + (r.venue ? ' · ' + r.venue : ''), poster, logo: 'sparkle',
       blurb: r.description || '', tracks: r.tracks || [], skills: r.skills || [], exclusive: r.exclusive, dbStatus: r.status,
-      teamsIn: teamCount, teams: teamCount, photos: r.photos_url, host: r.host_org,
+      teamsIn: teamCount, teams: teamCount, photos: r.photos_url, host: r.host_org, hostId: r.host_id,
       enrolled: !!mine, myTeam: mine || null, saved: S.saved.has(r.id), notify: !!S.reminders[r.id],
     };
   }
@@ -131,6 +131,24 @@
   };
   // Until the real rows arrive, show nothing rather than the old made-up programs.
   programs.splice(0); WORKSHOPS.splice(0); ALL.splice(0);
+
+  // "Next up" on Discover: the page's version points at demo programs (the organiser one looks for the
+  // demo id 'smart' and fails on real data). Use my real programs instead.
+  nextTarget = function () {
+    const share = id => `<button class="btn ghost icon" type="button" data-share="${id}" aria-label="Share">${I('share')}</button>`;
+    const now = new Date();
+    if (isOrg()) {
+      const h = programs.filter(p => p.hostId && p.hostId === meId() && p.endsAt > now).sort((a, b) => a.endsAt - b.endsAt)[0];
+      return h ? { id: h.id, at: h.endsAt, label: 'Your next milestone', title: `${h.title} · submissions close`, meta: `${fmtDate(h.endsAt)} · ${h.format}`,
+        actions: `<a class="btn primary" href="#studio-manage">Manage program ${I('arrow', 'sm')}</a><button class="btn ghost" type="button" data-view-program="${h.id}">View as students see it</button>${share(h.id)}` } : null;
+    }
+    const e = programs.filter(p => p.enrolled && p.endsAt > now).sort((a, b) => a.endsAt - b.endsAt)[0];
+    if (e) return { id: e.id, at: e.endsAt, label: 'Your next deadline', title: `${e.title} · submission due`, meta: `${fmtDate(e.endsAt)} · ${e.format} · ${e.myTeam ? e.myTeam.team_name : ''}`,
+      actions: `<button class="btn primary" type="button" data-ws-open="${e.id}">Open workspace ${I('arrow', 'sm')}</button>${share(e.id)}` };
+    const c = programs.filter(p => p.status === 'open' && !p.enrolled && p.closes > now).sort((a, b) => a.closes - b.closes)[0];
+    return c ? { id: c.id, at: c.closes, label: 'Next registration deadline', title: c.title, meta: `Registration closes ${fmtDate(c.closes)}, 11:59 PM MYT · ${c.format} · ${c.prize}`,
+      actions: `<button class="btn primary" type="button" data-register="${c.id}">Register team ${I('arrow', 'sm')}</button><button class="btn ghost" type="button" data-view-program="${c.id}">View program</button>${share(c.id)}` } : null;
+  };
 
   // ---------- S09: save, remind, register ----------
   // Saving: the page flips p.saved; this capture listener writes the change first.
