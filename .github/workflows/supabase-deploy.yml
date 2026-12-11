@@ -1,0 +1,68 @@
+# Deploy Edge Functions to Supabase, then test every AI provider (T0.4 / #4).
+# Migrations are NOT pushed here: the team runs them in the SQL Editor (no version history in the project).
+# Needs repo secrets: SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens),
+# WORKER_SECRET (optional: same value as the Supabase secret; without it llm-ping is skipped).
+name: Supabase deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/**"]
+  workflow_dispatch:
+
+concurrency: supabase-deploy
+
+env:
+  PROJECT_REF: iobdfmahakcpimtktvbv
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno test supabase/functions/tests/
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - working-directory: supabase/tests
+        run: |
+          npm i --no-save @electric-sql/pglite@0.2.17
+          node migrations.test.mjs ../migrations
+          node llm_router_sql.test.mjs ../migrations
+          node rls.test.mjs ../migrations
+          node seed.test.mjs ../migrations
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Deploy every function in supabase/functions
+        env:
+          # Called by pg_cron / with x-worker-secret, not by a logged-in user: no JWT check.
+          NO_JWT: "jobs-worker llm-ping"
+        run: |
+          for d in supabase/functions/*/; do
+            f=$(basename "$d")
+            case "$f" in _shared|tests) continue;; esac
+            [ -f "$d/index.ts" ] || continue
+            flag=""; case " $NO_JWT " in *" $f "*) flag="--no-verify-jwt";; esac
+            echo "deploy $f $flag"
+            supabase functions deploy "$f" $flag --project-ref "$PROJECT_REF"
+          done
+      - name: Test every provider (llm-ping)
+        env:
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+        run: |
+          if [ -z "$WORKER_SECRET" ]; then echo "WORKER_SECRET repo secret not set: skip llm-ping (run it by hand)"; exit 0; fi
+          curl -s -X POST "https://$PROJECT_REF.supabase.co/functions/v1/llm-ping" \
+            -H "x-worker-secret: $WORKER_SECRET" | tee ping.json
+          echo
+          python3 -c "import json;r=json.load(open('ping.json'));[print(('OK  ' if x.get('ok') else 'FAIL'), x.get('provider'), x.get('model',''), x.get('status',''), str(x.get('why',''))[:200]) for x in r]"

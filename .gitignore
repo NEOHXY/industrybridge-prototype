@@ -2,4 +2,4 @@
 
 # Old AppSheet / Sheets / Apps Script reference. Contains real emails and keys: never commit.
 legacy/
-supabase/tests/node_modules/
+node_modules/
