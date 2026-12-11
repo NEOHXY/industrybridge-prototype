@@ -1,7 +1,7 @@
 # Deploy Edge Functions to Supabase, then test every AI provider (T0.4 / #4).
 # Migrations are NOT pushed here: the team runs them in the SQL Editor (no version history in the project).
 # Needs repo secrets: SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens),
-# WORKER_SECRET (same value as the Supabase secret).
+# WORKER_SECRET (optional: same value as the Supabase secret; without it llm-ping is skipped).
 name: Supabase deploy
 
 on:
@@ -9,11 +9,6 @@ on:
     branches: [main]
     paths: ["supabase/functions/**"]
   workflow_dispatch:
-    inputs:
-      send_test_email:
-        description: "Also send one test email to DEMO_INBOX"
-        type: boolean
-        default: false
 
 concurrency: supabase-deploy
 
@@ -49,15 +44,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with: { version: latest }
-      - run: |
-          supabase functions deploy jobs-worker --no-verify-jwt --project-ref "$PROJECT_REF"
-          supabase functions deploy llm-ping --no-verify-jwt --project-ref "$PROJECT_REF"
+      - name: Deploy every function in supabase/functions
+        env:
+          # Called by pg_cron / with x-worker-secret, not by a logged-in user: no JWT check.
+          NO_JWT: "jobs-worker llm-ping"
+        run: |
+          for d in supabase/functions/*/; do
+            f=$(basename "$d")
+            case "$f" in _shared|tests) continue;; esac
+            [ -f "$d/index.ts" ] || continue
+            flag=""; case " $NO_JWT " in *" $f "*) flag="--no-verify-jwt";; esac
+            echo "deploy $f $flag"
+            supabase functions deploy "$f" $flag --project-ref "$PROJECT_REF"
+          done
       - name: Test every provider (llm-ping)
         env:
           WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
-          SEND: ${{ inputs.send_test_email && '1' || '0' }}
         run: |
-          curl -s -X POST "https://$PROJECT_REF.supabase.co/functions/v1/llm-ping?send_test=$SEND" \
+          if [ -z "$WORKER_SECRET" ]; then echo "WORKER_SECRET repo secret not set: skip llm-ping (run it by hand)"; exit 0; fi
+          curl -s -X POST "https://$PROJECT_REF.supabase.co/functions/v1/llm-ping" \
             -H "x-worker-secret: $WORKER_SECRET" | tee ping.json
           echo
           python3 -c "import json;r=json.load(open('ping.json'));[print(('OK  ' if x.get('ok') else 'FAIL'), x.get('provider'), x.get('model',''), x.get('status',''), str(x.get('why',''))[:200]) for x in r]"
