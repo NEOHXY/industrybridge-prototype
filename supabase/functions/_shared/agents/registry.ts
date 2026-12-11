@@ -1,0 +1,20 @@
+// job kind -> agent. Real agents (scoper, matchmaker, jury…) are added by #15 and #16.
+import type { AgentDef } from "./framework.ts";
+
+export const dummyEcho: AgentDef = {
+  name: "dummy_echo",
+  async run(input, ctx) {
+    const r = await ctx.llm({
+      jobClass: (input.job_class as any) ?? "ib:fast",
+      system: "You are a test agent. Answer in one short sentence.",
+      prompt: String(input.text ?? "Say hello."),
+      schema: { type: "object", required: ["reply"], properties: { reply: { type: "string" } } },
+      maxTokens: 200,
+    });
+    return { reply: (r.json as any).reply, provider: r.provider, model: r.model, fallback: r.fallback };
+  },
+};
+
+export const AGENTS: Record<string, AgentDef> = {
+  "dummy.echo": dummyEcho,
+};

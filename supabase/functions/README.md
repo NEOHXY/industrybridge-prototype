@@ -1,0 +1,47 @@
+# Edge Functions: llm() router and jobs worker (T1.3, #12)
+
+PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `ib:confidential`, …), never a provider.
+
+| Path | What |
+| --- | --- |
+| `_shared/llm/config.ts` | providers, model ids, limits, job-class fallback chains, jury map, ILMU budget. Edit here after #4 measures real limits |
+| `_shared/llm/router.ts` | `createLlm()` → `llm(req)`: fallback on 429 / 5xx / 20 s timeout / invalid JSON (one repair try), near-limit skip, 3-failure 10-min cooldown, confidential rule, ILMU guard (30K/day, stop at 80% of 1M), cache by prompt hash, max 3 calls in flight, every attempt logged to `ai_calls` |
+| `_shared/llm/store.ts` | `SupabaseStore` (ai_calls, ai_cache over PostgREST) and `MemoryStore` for tests |
+| `_shared/agents/framework.ts` | `runWorker()`: claim jobs → run agent → `agent_runs`; retries with backoff (3 attempts); "waiting for quota" requeues without using an attempt |
+| `_shared/agents/registry.ts` | job kind → agent. Only `dummy.echo` for now; #15 / #16 add the real agents |
+| `jobs-worker/` | Edge Function pg_cron calls every minute |
+| `llm-ping/` | one test call per provider + Brevo account check (the #4 "done when") |
+
+## Secrets (Dashboard → Edge Functions → Secrets)
+
+`GROQ_API_KEY`, `GEMINI_API_KEY`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `ILMU_API_KEY`, `BREVO_API_KEY`, `WORKER_SECRET` (any long random string). A missing key just removes that provider from every chain.
+
+## Deploy and run
+
+```sh
+supabase functions deploy jobs-worker --no-verify-jwt
+supabase functions deploy llm-ping --no-verify-jwt
+curl -X POST https://<project>.supabase.co/functions/v1/llm-ping -H "x-worker-secret: $WORKER_SECRET"
+```
+
+Schedule the worker (SQL editor, once; needs the pg_cron and pg_net extensions):
+
+```sql
+select vault.create_secret('<WORKER_SECRET>', 'worker_secret');
+select cron.schedule('jobs-worker', '* * * * *', $$
+  select net.http_post(
+    url := 'https://<project>.supabase.co/functions/v1/jobs-worker',
+    headers := jsonb_build_object('x-worker-secret',
+      (select decrypted_secret from vault.decrypted_secrets where name = 'worker_secret')),
+    body := '{}'::jsonb)
+$$);
+```
+
+Try it: `insert into jobs (kind, payload) values ('dummy.echo', '{"text":"hello"}');` then read `agent_runs` and `ai_calls`.
+
+## Tests (no keys, no network)
+
+```sh
+deno test supabase/functions/tests/                 # router + worker, fetch mocked (18 tests)
+cd supabase/tests && node llm_router_sql.test.mjs ../migrations   # claim_jobs, ai_calls, ai_cache
+```
