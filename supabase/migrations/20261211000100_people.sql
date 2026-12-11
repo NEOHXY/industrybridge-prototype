@@ -102,6 +102,13 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- backfill: logins created before this trigger existed (e.g. the Part 1 test sign-ins)
+insert into public.profiles (id, email, full_name)
+  select id, email, coalesce(raw_user_meta_data ->> 'full_name', raw_user_meta_data ->> 'name') from auth.users
+  on conflict (id) do nothing;
+insert into public.user_prefs (user_id) select id from public.profiles on conflict do nothing;
+insert into public.user_roles (user_id, role) select id, 'student' from public.profiles on conflict do nothing;
+
 alter table public.avatars    enable row level security;
 alter table public.profiles   enable row level security;
 alter table public.user_roles enable row level security;
