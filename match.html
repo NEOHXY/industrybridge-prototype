@@ -115,7 +115,7 @@ aside{position:sticky;top:12px}
 <div class="hero">
   <div class="eyebrow">Challenge Owner workspace · demo</div>
   <h1>Post a problem. Our agents find who can solve it.</h1>
-  <p>Gemini agents write the brief, search 99 UTeM experts and Malaysian solution companies, explain every match, draft the invitations, and compare the replies. You approve every step.</p>
+  <p>AI agents write the brief, search 99 UTeM experts and Malaysian solution companies, explain every match, draft the invitations, and compare the replies. You approve every step.</p>
   <div class="tracks-key"><span class="pill r">Research Match · professors</span><span class="pill p">Partner Match · companies</span><span class="pill o">Open Challenge · student hackathon</span></div>
 </div>
 
@@ -164,50 +164,17 @@ aside{position:sticky;top:12px}
 <aside id="log">
   <div class="log">
     <h2>Agent runs</h2>
-    <div class="note" id="aiState">Gemini via the IndustryBridge team relay</div>
+    <div class="note" id="aiState">Prepared samples · server AI agents coming soon</div>
     <ol id="runs"><li><span class="id">A0</span><span>Conductor is waiting for a problem.<small>Every agent run shows up here.</small></span></li></ol>
   </div>
 </aside>
 </div>
 
 <script>
-/* ---------- Gemini: same connection as the main IndustryBridge page (personal key in this browser, else team relay) */
-const RELAY='https://industrybridge-gemini.celine-chbl.workers.dev';
-const kGet=k=>{try{return localStorage.getItem('ib-gemini-'+k)||''}catch(e){return ''}};
-const via=()=>{const key=kGet('key');return key?{base:'https://generativelanguage.googleapis.com/v1beta',h:{'x-goog-api-key':key}}:{base:RELAY+'/v1beta',h:{}}};
-let MODELS=null;
-async function models(){
-  if(MODELS)return MODELS;
-  const v=via();
-  try{
-    const r=await fetch(`${v.base}/models${kGet('key')?'?pageSize=200':''}`,{headers:v.h});const j=await r.json();
-    const ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[0,0])[1]);
-    MODELS=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))
-      .filter(n=>/gemini/.test(n)&&!/(image|banana|tts|audio|live|embedding|vision)/.test(n))
-      .sort((a,b)=>(/flash/.test(b)&&!/lite/.test(b))-(/flash/.test(a)&&!/lite/.test(a))||(/preview|exp/.test(a))-(/preview|exp/.test(b))||ver(b)-ver(a));
-  }catch(e){MODELS=[]}
-  if(kGet('good-text'))MODELS=[kGet('good-text'),...MODELS.filter(m=>m!==kGet('good-text'))];
-  if(!MODELS.length)MODELS=['gemini-flash-latest'];
-  return MODELS;
-}
-async function gem(prompt,{json=true,search=false,timeout=60000}={}){
-  // Newest Flash gets 25 s; if Google is busy, a Lite model (fast, rarely overloaded) gets the full time.
-  const all=await models(),v=via(),list=[...new Set([all[0],all.find(n=>/lite/.test(n)),all[1]].filter(Boolean))];let last;
-  const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:.4}};
-  if(json&&!search)body.generationConfig.responseMimeType='application/json';
-  if(search)body.tools=[{google_search:{}}];
-  for(const m of list){
-    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),m===list[0]&&list.length>1?Math.min(timeout,25000):timeout);
-    try{
-      const r=await fetch(`${v.base}/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',...v.h},body:JSON.stringify(body)});
-      const j=await r.json().catch(()=>({}));
-      if(r.ok){if(MODELS[0]!==m){MODELS=[m,...MODELS.filter(x=>x!==m)];try{localStorage.setItem('ib-gemini-good-text',m)}catch(e){}}const txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();return json?parseJ(txt):txt}
-      last=new Error(j.error?.message||'HTTP '+r.status);if(r.status===400||r.status===401||r.status===403)throw last;
-    }catch(e){last=e.name==='AbortError'?new Error(m+' took too long'):e;if(e===last&&/HTTP 40[013]/.test(e.message))throw e}
-    finally{clearTimeout(t)}
-  }
-  throw last||new Error('Gemini is not available');
-}
+/* ---------- AI runs on the server now (IndustryBridge agents). This page no longer calls Gemini or the old relay:
+   every step below falls back to its prepared sample until the server agents are live. */
+try{['key','model','imodel','good-text','good-image'].forEach(k=>localStorage.removeItem('ib-gemini-'+k))}catch(e){}
+async function gem(){throw new Error('the AI agents run on the server now and are not connected to this page yet')}
 function parseJ(t){t=t.replace(/^```(?:json)?\s*|```\s*$/g,'');try{return JSON.parse(t)}catch(e){const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf(']'),t.lastIndexOf('}'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw new Error('Gemini returned an unexpected answer')}}
 
 /* ---------- helpers */
@@ -235,13 +202,13 @@ $('b1').onclick=async()=>{
       'Research = new methods, testing, R&D. Partner = working product soon. Open = many ideas, early prototypes, talent, small budget.',
       'A problem that needs a new AI/ML model trained and validated on the company’s own data counts as Research (60+), even when they want a working system in the end; Partner is high when an off-the-shelf product already exists.'].join('\n'));
   }catch(e){sample=true;b=SAMPLE_BRIEF}
-  S.brief=b;run.done(sample?'Scoper used the sample brief':'Scoper wrote the brief',sample?'bad':'ok',sample?'Gemini unavailable right now':b.domain);
+  S.brief=b;run.done(sample?'Scoper used the sample brief':'Scoper wrote the brief',sample?'bad':'ok',sample?'server AI agents coming soon':b.domain);
   log('A2','Router scored the tracks','ok',`Research ${b.research} · Partner ${b.partner} · Open ${b.open}`);
   busy($('b1'),false);$('s1').classList.add('done');renderBrief(sample);unlock(2);
 };
 function renderBrief(sample){
   const b=S.brief,kw=[].concat(b.keywords||[]),tr=[['Research','research','var(--exp)'],['Partner','partner','var(--ptn)'],['Open','open','var(--open)']];
-  $('briefOut').innerHTML=`${sample?'<p class="err">Gemini is busy, so this is a prepared sample brief. Try again in a minute for a live one.</p>':''}
+  $('briefOut').innerHTML=`${sample?'<p class="err">This is a prepared sample brief. Live briefs come back when the server AI agents are connected.</p>':''}
   <div class="brief"><div><p style="margin-top:0">${esc(b.summary)}</p><dl>
     <dt>Domain</dt><dd>${esc(b.domain)}</dd><dt>Readiness</dt><dd>${esc(b.readiness)}</dd>
     <dt>Skills</dt><dd>${esc([].concat(b.skills||[]).join(', '))}</dd><dt>Deliverables</dt><dd>${esc([].concat(b.deliverables||[]).join('; '))}</dd>${b.success_kpi?`<dt>Success KPI</dt><dd>${esc([].concat(b.success_kpi).join('; '))}</dd>`:''}${b.data_needed?`<dt>Data needed</dt><dd>${esc(b.data_needed)}</dd>`:''}${b.funding_hint?`<dt>Funding</dt><dd>${esc(b.funding_hint)}</dd>`:''}
@@ -285,7 +252,7 @@ async function scoutResearch(){
     e._pre=phrase*2+word+e._rel.filter(g=>/industr/i.test(g[2])).length*3;
   });
   const top=[...EXPERTS].sort((a,b)=>b._pre-a._pre).slice(0,12);
-  const run=log('S1','Matchmaker is re-ranking the top 12',undefined,'Gemini reads each full dossier');
+  const run=log('S1','Matchmaker is re-ranking the top 12',undefined,'reads each full dossier');
   let ranked;
   try{
     const res=await gem(['You are the Matchmaker agent of IndustryBridge. Score how well each UTeM expert fits this industry challenge.',
@@ -303,19 +270,19 @@ async function scoutResearch(){
   }catch(e){
     const mx=Math.max(1,...top.map(t=>t._pre));
     ranked=top.map(e=>({type:'Expert',id:e.id,name:e.n,org:`${e.t} · ${e.f}, UTeM`,score:Math.round(40+55*e._pre/mx),fit:{topic:Math.round(40*e._pre/mx),industry:e.g.filter(g=>/industr/i.test(g[2])).length?14:4,impact:Math.min(10,Math.round(e.h/3))},evidence:'Keyword match on fields: '+e.fl.split(';').slice(0,2).join(', ')}));
-    run.done('Matchmaker used keyword ranking','bad','Gemini unavailable: '+e.message);
+    run.done('Matchmaker used keyword ranking','bad','server AI agents coming soon');
   }
   S.cands.push(...ranked.sort((a,b)=>b.score-a.score).slice(0,6));
 }
 async function scoutPartners(){
-  const run=log('P1','Vendor Scout is searching for Malaysian companies',undefined,'Gemini + Google Search');
+  const run=log('P1','Vendor Scout is searching for Malaysian companies',undefined,'web search');
   const ask=['You are the Vendor Scout and Portfolio Analyst agents of IndustryBridge.',
     `Find 5 REAL solution companies based in Malaysia (prefer ${S.challenge.state} and nearby) that could deliver: ${S.challenge.title}. ${S.brief.summary}`,
     'Only list companies you can find a website for. Read what they have delivered before.',
     'Reply with ONLY a JSON list: [{"company":"","website":"","state":"","past_projects":"1-2 specific delivered projects, under 25 words","topic":0-40,"delivery":0-25,"proof":0-15,"location":0-10,"evidence":"one sentence under 30 words"}]'].join('\n');
   let list,src='Google Search';
   try{list=parseJ(await gem(ask,{json:false,search:true,timeout:90000}))}
-  catch(e){try{list=await gem(ask);src='Gemini knowledge, verify'}catch(e2){run.done('Vendor Scout could not reach Gemini','bad',e2.message);return}}
+  catch(e){try{list=await gem(ask);src='AI knowledge, verify'}catch(e2){run.done('Vendor Scout needs the server AI agents','bad','coming soon');return}}
   if(!Array.isArray(list))list=list.companies||[];
   log('P2','Portfolio Analyst read past projects','ok',list.length+' companies');
   run.done('Vendor Scout found companies','ok',src);
@@ -358,7 +325,7 @@ async function invite(){
   busy($('b3'),false);
   $('mailOut').innerHTML=`<p class="note">Demo page: emails are shown, not sent. In the AppSheet app the Invite bot sends them through Gmail to the team demo inbox.</p>`+
     mails.map(m=>{const c=list.find(x=>x.id===m.id)||{};return `<div class="mail"><div class="h">To: ${esc(c.name||m.id)} · Subject: ${esc(m.subject)}</div><p>${esc(m.body)}\n\nView the challenge and reply in one click: [link]\nStop all invitations: [link]</p></div>`}).join('')+
-    `<div class="btns"><button id="b4">Show replies</button><span class="note">For the demo, Gemini writes realistic replies from the invited solvers.</span></div>`;
+    `<div class="btns"><button id="b4">Show replies</button><span class="note">For the demo, replies come from a prepared set.</span></div>`;
   $('b4').onclick=replies;unlock(4);
 }
 
@@ -383,7 +350,7 @@ async function replies(){
     S.proposals=list.slice(0,3).map((c,i)=>({id:c.id,c,answer:'Interested',weeks:c.type==='Expert'?28-i*4:14+i*2,cost_rm:Math.round(mid*(0.8+0.15*i)/1000)*1000,
       approach:c.type==='Expert'?'Collect and label line images, train and test a defect model on site data, then hand over a validated prototype with a report.':'Install an inline camera station with our inspection software, tune it on your defects, then support it on the line.',
       team:c.type==='Expert'?'1 PI, 1 research assistant':'Project manager, 2 engineers',students:c.type==='Expert'?'2 FYP students':''}));
-    run.done('Replies loaded from the demo set','bad','Gemini busy: '+e.message);
+    run.done('Replies loaded from the demo set','bad','prepared demo replies');
   }
   const run2=log('S4','Proposal Analyst is comparing');
   let a;
@@ -397,7 +364,7 @@ async function replies(){
   }catch(e){
     const rows=S.proposals.map(p=>({id:p.id,score:Math.round(p.c.score*0.8+(p.students?8:4)),strengths:p.c.evidence.split(' ').slice(0,16).join(' ')+'…',gaps:'No pilot plan or data-access needs stated yet.',questions:'What line data do you need? What accuracy can you commit to in the pilot?'}));
     const best=[...rows].sort((x,y)=>y.score-x.score)[0];
-    a={rows,summary:'Gemini is busy, so these are rule-based scores from the match score and team. Run Compare again later for a full analysis.',recommended:best?.id||''};
+    a={rows,summary:'These are rule-based scores from the match score and team. A full AI analysis comes with the server agents.',recommended:best?.id||''};
     run2.done('Proposal Analyst used rule-based scores','bad',e.message);
   }
   busy($('b4'),false);
