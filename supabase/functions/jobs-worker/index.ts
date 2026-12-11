@@ -5,7 +5,6 @@ import { SupabaseStore } from "../_shared/llm/store.ts";
 import { runWorker, SupabaseJobsStore } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
 import { restDb } from "../_shared/db.ts";
-import { createSendEmail } from "../_shared/email/send.ts";
 
 Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -16,7 +15,6 @@ Deno.serve(async (req) => {
   }
   const llm = createLlm({ store: new SupabaseStore(url, key), env: (n) => Deno.env.get(n) });
   const db = restDb(url, key);
-  const sendEmail = createSendEmail({ db, env: (n) => Deno.env.get(n) });
-  const results = await runWorker({ jobs: new SupabaseJobsStore(url, key), llm, agents: AGENTS, db, sendEmail });
+  const results = await runWorker({ jobs: new SupabaseJobsStore(url, key), llm, agents: AGENTS, db });
   return Response.json({ ran: results.length, results });
 });

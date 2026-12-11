@@ -1,0 +1,139 @@
+{
+  "_about": "FICTIONAL demo programs, teams, submissions and Meetup Hall rows. Host organisations are made up. Dates are absolute and stay valid through 31 Jan 2027 (ForgeHacks build week 21-28 Dec 2026, Cognizant demo by 12 Jan 2027).",
+  "programs": [
+    {
+      "code": "P001", "name": "Melaka Smart Factory AI Sprint 2027", "host_org": "Melaka Factory Futures Network (demo)", "host_ref": "O01",
+      "theme": "Industry 4.0",
+      "description": "Six weeks, teams of 3-4. Build a working prototype for a real problem on a Melaka factory floor. Three tracks: Visual inspection, Predictive maintenance, Energy. Mentors from industry, demo day on campus.",
+      "tracks": ["Visual inspection", "Predictive maintenance", "Energy"],
+      "skills": ["computer vision", "IoT", "data science", "UX", "pitching"],
+      "format": "Hybrid (Melaka + online)", "status": "open",
+      "deadline_registration": "2027-01-20", "deadline_submission": "2027-02-28",
+      "prize_pool_rm": 8000, "min_team_size": 3, "max_team_size": 4, "exclusive": true,
+      "cover_path": null, "source_url": null, "source_platform": "IndustryBridge (demo)", "review_status": "published",
+      "sponsor_topic": "Industry 4.0", "sponsor_topic2": "AI", "is_demo": true
+    },
+    {
+      "code": "P002", "name": "Campus Sustainability Datathon", "host_org": "Melaka Factory Futures Network (demo)", "host_ref": "O01",
+      "theme": "Sustainability",
+      "description": "48-hour online datathon. Use open energy and waste data to find one saving a campus can make this semester. Solo or teams of up to 3.",
+      "tracks": ["Energy", "Waste"], "skills": ["data analysis", "visualisation", "storytelling"],
+      "format": "Online", "status": "open",
+      "deadline_registration": "2027-01-08", "deadline_submission": "2027-01-10",
+      "prize_pool_rm": 3000, "min_team_size": 1, "max_team_size": 3, "exclusive": false,
+      "cover_path": null, "source_url": null, "source_platform": "IndustryBridge (demo)", "review_status": "published",
+      "sponsor_topic": "Sustainability", "sponsor_topic2": null, "is_demo": true
+    },
+    {
+      "code": "P003", "name": "Halal Supply Chain Hack", "host_org": "Melaka Factory Futures Network (demo)", "host_ref": "O01",
+      "theme": "Supply chain",
+      "description": "Trace a halal food product from farm to shelf. Build a traceability or certification helper that a small food maker could use. Registration opens early, build in February.",
+      "tracks": ["Traceability", "Certification"], "skills": ["web development", "blockchain or databases", "food science"],
+      "format": "In person (Melaka)", "status": "open",
+      "deadline_registration": "2027-02-15", "deadline_submission": "2027-03-20",
+      "prize_pool_rm": 5000, "min_team_size": 2, "max_team_size": 4, "exclusive": false,
+      "cover_path": null, "source_url": null, "source_platform": "IndustryBridge (demo)", "review_status": "published",
+      "sponsor_topic": "Supply chain", "sponsor_topic2": null, "is_demo": true
+    },
+    {
+      "code": "P004", "name": "Agentic AI for SMEs Challenge", "host_org": "Melaka Factory Futures Network (demo)", "host_ref": "O01",
+      "theme": "AI",
+      "description": "Build an AI agent that does one boring job for a Malaysian SME (quotes, invoices, stock). Runs at the same time as the Smart Factory sprint and is also exclusive, so a student can join only one of the two.",
+      "tracks": ["Back office", "Sales"], "skills": ["LLM apps", "web development", "business process"],
+      "format": "Online", "status": "open",
+      "deadline_registration": "2027-01-25", "deadline_submission": "2027-02-21",
+      "prize_pool_rm": 6000, "min_team_size": 2, "max_team_size": 4, "exclusive": true,
+      "cover_path": null, "source_url": null, "source_platform": "IndustryBridge (demo)", "review_status": "published",
+      "sponsor_topic": "AI", "sponsor_topic2": null, "is_demo": true
+    },
+    {
+      "code": "P005", "name": "Kopitiam Retail AI Sprint 2026", "host_org": "Melaka Factory Futures Network (demo)", "host_ref": "O01",
+      "theme": "Retail",
+      "description": "Two-week sprint: help a family-run kopitiam chain cut waste and queues with AI. Submissions are in and judging is running.",
+      "tracks": ["Forecasting", "Customer experience"], "skills": ["data science", "chatbots", "mobile apps"],
+      "format": "Online", "status": "closed",
+      "deadline_registration": "2026-11-10", "deadline_submission": "2026-11-30",
+      "prize_pool_rm": 4000, "min_team_size": 3, "max_team_size": 4, "exclusive": false,
+      "cover_path": null, "source_url": null, "source_platform": "IndustryBridge (demo)", "review_status": "published",
+      "sponsor_topic": "Retail", "sponsor_topic2": "AI", "is_demo": true
+    },
+    {
+      "code": "P006", "name": "Melaka Heritage Tourism Hack 2026", "host_org": "Melaka Factory Futures Network (demo)", "host_ref": "O01",
+      "theme": "Tourism",
+      "description": "Weekend hack on making Melaka's heritage trail easier to explore. Finished and archived; results are in the Hall and the library.",
+      "tracks": ["Visitor apps", "Accessibility"], "skills": ["mobile apps", "maps", "storytelling"],
+      "format": "In person (Melaka)", "status": "archived",
+      "deadline_registration": "2026-07-31", "deadline_submission": "2026-08-16",
+      "prize_pool_rm": 2500, "min_team_size": 2, "max_team_size": 4, "exclusive": false,
+      "cover_path": null, "source_url": null, "source_platform": "IndustryBridge (demo)", "review_status": "published",
+      "sponsor_topic": "Tourism", "sponsor_topic2": null, "certs_issued_at": "2026-08-20T10:00:00+08:00", "is_demo": true
+    }
+  ],
+  "modules": [
+    {"program_code": "P001", "title": "Reading an SMT line in 20 minutes", "description": "What AOI, SPI and reflow are, and where defects come from.", "video_url": null, "duration_min": 20, "order_num": 1, "is_locked": false, "category": "Domain", "is_demo": true},
+    {"program_code": "P001", "title": "Small vision models that run on a factory PC", "description": "Transfer learning, class imbalance, and measuring false calls vs escapes.", "video_url": null, "duration_min": 35, "order_num": 2, "is_locked": false, "category": "Technical", "is_demo": true},
+    {"program_code": "P001", "title": "Pitching a cost saving to a plant manager", "description": "Turn model numbers into ringgit and operator hours.", "video_url": null, "duration_min": 15, "order_num": 3, "is_locked": true, "category": "Pitch", "is_demo": true}
+  ],
+  "teams": [
+    {"code": "T-P005-1", "program_code": "P005", "team_name": "Kopi Count", "university": "Mixed", "status": "submitted", "leader_ref": "S08", "registered_at": "2026-11-05T09:00:00+08:00", "is_demo": true},
+    {"code": "T-P005-2", "program_code": "P005", "team_name": "QueueLess", "university": "Mixed", "status": "submitted", "leader_ref": "S05", "registered_at": "2026-11-06T14:30:00+08:00", "is_demo": true},
+    {"code": "T-P005-3", "program_code": "P005", "team_name": "Receipt Radar", "university": "Mixed", "status": "submitted", "leader_ref": "S06", "registered_at": "2026-11-08T20:15:00+08:00", "is_demo": true}
+  ],
+  "team_members": [
+    {"team_code": "T-P005-1", "user_ref": "S08", "role": "Lead / pitch"},
+    {"team_code": "T-P005-1", "user_ref": "S03", "role": "Front-end"},
+    {"team_code": "T-P005-1", "user_ref": "S09", "role": "Forecasting"},
+    {"team_code": "T-P005-2", "user_ref": "S05", "role": "Lead / data"},
+    {"team_code": "T-P005-2", "user_ref": "S07", "role": "UX"},
+    {"team_code": "T-P005-2", "user_ref": "S12", "role": "Pitch"},
+    {"team_code": "T-P005-3", "user_ref": "S06", "role": "Lead / hardware"},
+    {"team_code": "T-P005-3", "user_ref": "S02", "role": "Hardware"},
+    {"team_code": "T-P005-3", "user_ref": "S11", "role": "Front-end"}
+  ],
+  "submissions": [
+    {
+      "team_code": "T-P005-1", "program_code": "P005", "round": 1, "title": "Kopi Count: tomorrow's bun order in one tap",
+      "description": "A web app that tells the kopitiam owner how many kaya buns and nasi lemak packs to prepare tomorrow. Uses 10 weeks of sales from one outlet and a 7-day moving average with a weekend bump. Owner tested it for 5 days and threw away 30% less food. Clear pitch with a RM-per-month saving; the model is simple and was tested on one outlet only.",
+      "app_url": null, "video_url": null, "evidence_path": null, "submitted_by_ref": "S08", "submitted_at": "2026-11-30T21:40:00+08:00", "status": "submitted", "is_demo": true
+    },
+    {
+      "team_code": "T-P005-2", "program_code": "P005", "round": 1, "title": "QueueLess: WhatsApp queue numbers",
+      "description": "Customers send 'Q' to a WhatsApp number and get a queue number plus a wait estimate from a gradient-boosted model trained on 3 weeks of order timestamps. Mean wait estimate error was 2.1 minutes in testing. Polished UX; needs the paid WhatsApp Business API to run for real, and the team did not price that.",
+      "app_url": null, "video_url": null, "evidence_path": null, "submitted_by_ref": "S05", "submitted_at": "2026-11-30T18:05:00+08:00", "status": "submitted", "is_demo": true
+    },
+    {
+      "team_code": "T-P005-3", "program_code": "P005", "round": 1, "title": "Receipt Radar: spend insights for small shops",
+      "description": "Photograph supplier receipts; on-device OCR reads items and prices and a dashboard shows which supplier raised prices this month. OCR read 88% of line items correctly on 60 test receipts. Strong technically; the shop owner found the dashboard hard to read and the team ran out of time for a second UX round.",
+      "app_url": null, "video_url": null, "evidence_path": null, "submitted_by_ref": "S06", "submitted_at": "2026-11-30T23:10:00+08:00", "status": "submitted", "is_demo": true
+    }
+  ],
+  "rooms": [
+    {
+      "code": "R001", "program_code": "P001", "host_ref": "S01",
+      "description": "Solder joint inspection idea for the Visual inspection track. I have the vision model side.",
+      "need": ["hardware / camera rig", "pitch"], "chat_link": null, "status": "open", "is_demo": true
+    }
+  ],
+  "room_members": [
+    {"room_code": "R001", "user_ref": "S01", "role": "host", "state": "accepted", "direction": null}
+  ],
+  "hall_records": [
+    {"user_ref": "S01", "program_code": "P006", "program_name": "Melaka Heritage Tourism Hack 2026", "result": "winner", "project": "Jejak Warisan: audio trail with step-free routes", "photos_url": null, "is_demo": true},
+    {"user_ref": "S04", "program_code": "P006", "program_name": "Melaka Heritage Tourism Hack 2026", "result": "winner", "project": "Jejak Warisan: audio trail with step-free routes", "photos_url": null, "is_demo": true},
+    {"user_ref": "S10", "program_code": "P006", "program_name": "Melaka Heritage Tourism Hack 2026", "result": "winner", "project": "Jejak Warisan: audio trail with step-free routes", "photos_url": null, "is_demo": true},
+    {"user_ref": "S06", "program_code": "P006", "program_name": "Melaka Heritage Tourism Hack 2026", "result": "finalist", "project": "Bas Pintar: live heritage shuttle times", "photos_url": null, "is_demo": true},
+    {"user_ref": "S11", "program_code": "P006", "program_name": "Melaka Heritage Tourism Hack 2026", "result": "finalist", "project": "Bas Pintar: live heritage shuttle times", "photos_url": null, "is_demo": true},
+    {"user_ref": "S07", "program_code": "P006", "program_name": "Melaka Heritage Tourism Hack 2026", "result": "participant", "project": "Kedai Lama map", "photos_url": null, "is_demo": true}
+  ],
+  "mentor_invites": [
+    {"program_code": "P001", "mentor_ref": "M01", "status": "accepted", "direction": "organiser_to_mentor", "message": "Would you mentor the Visual inspection track?", "created_by_ref": "O01"}
+  ],
+  "mentor_slots": [
+    {"mentor_ref": "M01", "program_code": "P001", "starts_at": "2027-01-23T20:00:00+08:00", "ends_at": "2027-01-23T20:30:00+08:00", "kind": "online", "status": "open"},
+    {"mentor_ref": "M01", "program_code": "P001", "starts_at": "2027-01-23T20:30:00+08:00", "ends_at": "2027-01-23T21:00:00+08:00", "kind": "online", "status": "open"},
+    {"mentor_ref": "M01", "program_code": "P001", "starts_at": "2027-01-30T10:00:00+08:00", "ends_at": "2027-01-30T11:00:00+08:00", "kind": "on site", "status": "open"}
+  ],
+  "_actions": [
+    {"rpc": "register_solo", "program_code": "P001", "user_refs": ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12"], "why": "All 12 students sign up alone for P001, so the Meetup Hall team_builder has 12 people to place (Act 2)."}
+  ]
+}

@@ -1,10 +1,8 @@
 // llm-ping (T0.4 / #4 "done when"): one tiny test call per provider, logged to ai_calls.
-// POST with header x-worker-secret. Add ?send_test=1 to also send one test email to DEMO_INBOX (#14).
+// POST with header x-worker-secret.
 import { createLlm, LlmError } from "../_shared/llm/router.ts";
 import { SupabaseStore } from "../_shared/llm/store.ts";
 import { EMBED_CHAIN, M } from "../_shared/llm/config.ts";
-import { restDb } from "../_shared/db.ts";
-import { createSendEmail } from "../_shared/email/send.ts";
 
 const TARGETS = [M.groqSmall, M.gemLite, M.cfSmall, M.misSmall, M.orFree, M.ilmuMini];
 
@@ -34,16 +32,8 @@ Deno.serve(async (req) => {
   const bk = env("BREVO_API_KEY");
   if (bk) {
     const r = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1", { headers: { "api-key": bk, accept: "application/json" } });
-    out.push({ provider: "brevo", ok: r.ok, status: r.status, sender_set: !!env("BREVO_SENDER_EMAIL"), demo_inbox_set: !!env("DEMO_INBOX") });
+    out.push({ provider: "brevo", ok: r.ok, status: r.status });
   } else out.push({ provider: "brevo", ok: false, why: "no key (BREVO_API_KEY)" });
 
-  if (new URL(req.url).searchParams.get("send_test") === "1") {
-    const sendEmail = createSendEmail({ db: restDb(url, key), env });
-    const r = await sendEmail({
-      to: env("DEMO_INBOX") ?? "", kind: "test", subject: "IndustryBridge test email",
-      html: "<p>If this is in your inbox (not spam), Brevo sending works.</p>",
-    });
-    out.push({ provider: "brevo-send", ...r });
-  }
   return Response.json(out);
 });

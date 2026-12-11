@@ -3,7 +3,6 @@
 
 import { EmbedRequest, EmbedResult, Llm, LlmError, LlmRequest, LlmResult } from "../llm/router.ts";
 import type { Db } from "../db.ts";
-import type { SendEmail } from "../email/send.ts";
 
 export interface Job {
   id: string;
@@ -20,7 +19,6 @@ export interface AgentContext {
   embed: (req: Omit<EmbedRequest, "ctx">) => Promise<EmbedResult>;
   /** Service-role database access (worker only). */
   db: Db;
-  sendEmail: SendEmail;
 }
 
 export interface AgentDef {
@@ -45,7 +43,7 @@ export interface WorkerResult { id: string; kind: string; status: "done" | "fail
 
 /** One worker tick: claim due jobs and run each one's agent. */
 export async function runWorker(
-  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; db?: Db; sendEmail?: SendEmail; now?: () => number },
+  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; db?: Db; now?: () => number },
   max = 5,
 ): Promise<WorkerResult[]> {
   const now = deps.now ?? Date.now;
@@ -74,7 +72,6 @@ export async function runWorker(
       llm: (req) => deps.llm({ ...req, ctx: runCtx }),
       embed: (req) => deps.llm.embed({ ...req, ctx: runCtx }),
       db: deps.db ?? new Proxy({} as Db, { get: () => missing("db") }),
-      sendEmail: deps.sendEmail ?? (missing("sendEmail") as unknown as SendEmail),
     };
     try {
       const output = await def.run(p, ctx);

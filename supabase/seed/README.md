@@ -1,0 +1,23 @@
+# Demo seed loader (T1.2)
+
+`build-seed.mjs` turns the T0.8 demo content in `seed/*.json` into `seed.sql`.
+
+```sh
+node supabase/seed/build-seed.mjs     # rewrites supabase/seed/seed.sql
+```
+
+Then run `seed.sql` as the database owner: paste it into the Supabase SQL Editor, or `psql -f`.
+No secret key is needed.
+
+- **Same result every run.** Row ids come from the readable codes (S01, P001, CH001…), and every insert is an upsert.
+  Receipt codes are kept from the first run.
+- **What it loads:** 15 fictional people (auth users without passwords, `.test` emails), 6 programs with
+  modules, teams, submissions, room R001, hall records and mentor slots; the 12 students sign up for P001
+  through `register_solo`; CH001 and its company; 11 experts with papers; 9 partners; 13 past hackathons, sponsors, topics.
+- **Not loaded yet:** `_staged_proposals` (bids go in when CH001 reaches `receiving`) and embeddings
+  (they wait for the Gemini key from T0.4).
+- **Value mapping** (seed → schema): `published` → `approved`; `Hybrid (Melaka + online)` → `hybrid` + `venue = Melaka`;
+  team roles like `Lead / data` → `role = leader`, kept in `position`; alert `daily`/`weekly` → `alert_frequency`;
+  library `type` → `kind`; slot `on site` → `in_person`; expert emails → `expert_contacts`.
+
+Test: `supabase/tests/seed.test.mjs` (loads it twice into a fresh database and checks each act of the demo story).

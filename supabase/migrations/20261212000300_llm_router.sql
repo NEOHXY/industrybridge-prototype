@@ -63,8 +63,4 @@ $$;
 revoke all on function public.claim_jobs(int)      from public, anon, authenticated;
 revoke all on function public.requeue_stuck_jobs() from public, anon, authenticated;
 
--- Admins may read the logs (the agent graph reads them through the service role).
-drop policy if exists ai_calls_admin_read on public.ai_calls;
-create policy ai_calls_admin_read on public.ai_calls for select using (public.has_role('admin'));
-drop policy if exists agent_runs_admin_read on public.agent_runs;
-create policy agent_runs_admin_read on public.agent_runs for select using (public.has_role('admin'));
+-- Read policies for jobs / agent_runs / ai_calls are in 20261212000100_rls.sql (Kai Li).

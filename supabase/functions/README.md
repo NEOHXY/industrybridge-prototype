@@ -10,14 +10,12 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `_shared/agents/framework.ts` | `runWorker()`: claim jobs → run agent → `agent_runs`; retries with backoff (3 attempts); "waiting for quota" requeues without using an attempt |
 | `_shared/agents/registry.ts` | job kind → agent. Only `dummy.echo` for now; #15 / #16 add the real agents |
 | `jobs-worker/` | Edge Function pg_cron calls every minute |
-| `llm-ping/` | one test call per provider, both embedding models, a Brevo key check; `?send_test=1` sends one email to DEMO_INBOX (the #4 and #14 tests) |
-| `_shared/email/send.ts` | `sendEmail()` on Brevo (#14): DEMO_MODE redirect, opt-out check, every send in `email_log` |
-| `_shared/agents/email_receipt.ts` | `email.receipt` job, queued by a trigger on each new submission |
+| `llm-ping/` | one test call per provider, both embedding models, and a Brevo key check (the #4 test) |
 | `_shared/agents/embed_experts.ts` | `embed.experts` job (#11): embeds new or changed experts through `llm.embed` (ib:embed: Gemini 768 → ILMU bge-m3 1024 in `embedding_bge`) |
 
 ## Secrets (Dashboard → Edge Functions → Secrets)
 
-`GROQ_API_KEY`, `GEMINI_API_KEY`, `CF_API_TOKEN` and `CF_ACCOUNT_ID` (or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`), `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `ILMU_API_KEY`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (the verified Brevo sender), `BREVO_SENDER_NAME` (optional), `DEMO_INBOX` (all mail goes here while `DEMO_MODE` is not `false`), `WORKER_SECRET` (any long random string). Email addresses live only in secrets, never in the repo. A missing key just removes that provider from every chain.
+`GROQ_API_KEY`, `GEMINI_API_KEY`, `CF_API_TOKEN` and `CF_ACCOUNT_ID` (or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`), `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `ILMU_API_KEY`, `BREVO_API_KEY`, `WORKER_SECRET` (any long random string). Email (`sendEmail()`, DEMO_MODE / DEMO_INBOX) is Kai Li's #14 code. A missing key just removes that provider from every chain.
 
 ## Deploy and run
 
@@ -47,6 +45,6 @@ Try it: `insert into jobs (kind, payload) values ('dummy.echo', '{"text":"hello"
 ## Tests (no keys, no network)
 
 ```sh
-deno test supabase/functions/tests/                 # router + worker, fetch mocked (32 tests)
+deno test supabase/functions/tests/                 # router + worker, fetch mocked (27 tests)
 cd supabase/tests && node llm_router_sql.test.mjs ../migrations   # claim_jobs, ai_calls, ai_cache
 ```
