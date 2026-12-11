@@ -1,0 +1,423 @@
+{
+  "_about": "Past hackathons in Malaysia, 2023-2026, from public sources (every real row has source_url; facts paraphrased; null = the source does not say). H013 is the FICTIONAL demo program P006 archived into the library. Sponsors are only those the sources name; MDEC is listed as co-organiser of H010. brand_color is left null on purpose (no guessing).",
+  "hackathon_library": [
+    {
+      "code": "H001",
+      "title": "PayHack 2023",
+      "held_on": "2023-05-27",
+      "date_label": "May 2023",
+      "organiser": "PayNet (Payments Network Malaysia)",
+      "city": "Kuala Lumpur",
+      "type": "Hackathon",
+      "topic": "Fintech",
+      "sponsors_text": null,
+      "participants": 440,
+      "prize": "RM20,000 grand prize (RM47,000 total)",
+      "winner": "Make1tFeature (EveryPay)",
+      "source_url": "https://vulcanpost.com/829354/paynet-malaysia-payhack-2023-hackathon-winning-solutions/",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H002",
+      "title": "MYHackathon 2024 Cohort 1",
+      "held_on": null,
+      "date_label": "Sep-Oct 2024",
+      "organiser": "MOSTI and Cradle Fund",
+      "city": "Kuala Lumpur",
+      "type": "Hackathon",
+      "topic": "GovTech",
+      "sponsors_text": null,
+      "participants": null,
+      "prize": "Conditional grants up to RM250,000 per winner plus 12 months mentoring",
+      "winner": "7 winners incl. TERRAAGRA, ParlimenAI, V-Cred",
+      "source_url": "https://digitalnewsasia.com/digital-economy/mosti-announces-seven-local-startups-winners-myhackathon-2024-cohort-1",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H003",
+      "title": "ZTE NextGen 5G Hackathon 2024",
+      "held_on": "2024-10-17",
+      "date_label": "Oct 2024",
+      "organiser": "Multimedia University (MMU) with ZTE Malaysia",
+      "city": "Cyberjaya",
+      "type": "Hackathon",
+      "topic": "IoT",
+      "sponsors_text": "ZTE Malaysia",
+      "participants": null,
+      "prize": "RM8,000 grand prize",
+      "winner": "Critical Infrastructure Monitoring using 5G, Kubernetes and AI",
+      "source_url": "https://www.mmu.edu.my/fist/zte-nextgen-5g-hackathon-2024-fist-student-has-won-grand-prize/",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H004",
+      "title": "PETRONAS CHESS Innovation Challenge 2024",
+      "held_on": "2024-11-27",
+      "date_label": "Nov 2024",
+      "organiser": "PETRONAS",
+      "city": "Kuala Lumpur",
+      "type": "Innovation challenge",
+      "topic": "Sustainability",
+      "sponsors_text": null,
+      "participants": null,
+      "prize": null,
+      "winner": null,
+      "source_url": "https://www.mmu.edu.my/2024/12/foe-students-secure-2nd-runner-up-position-at-petronas-chess-innovation-challenge-2024/",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H005",
+      "title": "GMI-Bosch Rexroth CtrlX HaXathon 2025",
+      "held_on": null,
+      "date_label": "Feb 2025",
+      "organiser": "German-Malaysian Institute (GMI) with Bosch Rexroth Malaysia",
+      "city": "Kajang",
+      "type": "Hackathon",
+      "topic": "Industry 4.0",
+      "sponsors_text": "Bosch Rexroth Malaysia",
+      "participants": 40,
+      "prize": "RM400 per winning team",
+      "winner": null,
+      "source_url": "https://www.gmi.edu.my/?p=25314",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H006",
+      "title": "UMHackathon 2025",
+      "held_on": null,
+      "date_label": "Apr 2025",
+      "organiser": "PEKOM and Faculty of Computer Science & IT, Universiti Malaya",
+      "city": null,
+      "type": "Hackathon",
+      "topic": "AI",
+      "sponsors_text": null,
+      "participants": 523,
+      "prize": "RM7,500 first prize",
+      "winner": "MEX Assistant (Sunway University)",
+      "source_url": "https://sunwayuniversity.edu.my/news/2025/fet-students-crowned-champion-umhackathon-2025",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H007",
+      "title": "UTMxHackathon'25",
+      "held_on": "2025-04-26",
+      "date_label": "Apr 2025",
+      "organiser": "PERSAKA (Computer Science Students' Association), UTM",
+      "city": "Johor Bahru",
+      "type": "Hackathon",
+      "topic": "AI",
+      "sponsors_text": "Dell Technologies",
+      "participants": 117,
+      "prize": null,
+      "winner": "OVERSIZED MINIONS",
+      "source_url": "https://news.utm.my/2025/04/utmxhackathon25-igniting-innovation-shaping-the-future/",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H008",
+      "title": "Varsity Hackathon (VHack) 2025",
+      "held_on": "2025-04-26",
+      "date_label": "Apr 2025",
+      "organiser": "Universiti Sains Malaysia (USM)",
+      "city": "Penang",
+      "type": "Hackathon",
+      "topic": "Smart city",
+      "sponsors_text": null,
+      "participants": null,
+      "prize": "RM5,000 first runner-up (champion prize not stated)",
+      "winner": null,
+      "source_url": "https://www.thestar.com.my/news/education/2025/06/01/real-world-solutions-earn-nods-at-national-level-hackathon",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H009",
+      "title": "IC Design Make-A-Thon 2025 (Kuching finale)",
+      "held_on": null,
+      "date_label": "Aug 2025",
+      "organiser": "SMD Semiconductor",
+      "city": "Kuching",
+      "type": "Hackathon",
+      "topic": "Semiconductor",
+      "sponsors_text": null,
+      "participants": 40,
+      "prize": "RM5,000 champion (RM10,300 total)",
+      "winner": "ElePulse",
+      "source_url": "https://smdsemiconductor.com/?p=747",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H010",
+      "title": "Great Malaysia AI Hackathon 2025",
+      "held_on": "2025-09-20",
+      "date_label": "Sep-Oct 2025",
+      "organiser": "Asia Pacific University (APU) School of Computing, with MDEC and AWS",
+      "city": "Kuala Lumpur (Technology Park Malaysia)",
+      "type": "Hackathon",
+      "topic": "AI",
+      "sponsors_text": "AWS, AxrailAI, Crayon, eCloudValley and others",
+      "participants": 1741,
+      "prize": "RM110,000 total prize pool",
+      "winner": "Ctrl + Chill (APU)",
+      "source_url": "https://apu.edu.my/node/2740",
+      "program_code": null,
+      "is_demo": true,
+      "_extra_source": "https://www.thestar.com.my/news/education/2025/10/19/apu-leads-asean-record-great-malaysia-ai-hackathon-2025"
+    },
+    {
+      "code": "H011",
+      "title": "Project 2030: MyAI Future Hackathon",
+      "held_on": "2026-05-16",
+      "date_label": "May 2026",
+      "organiser": "GDG On Campus, Universiti Teknologi Malaysia",
+      "city": "Johor Bahru",
+      "type": "Hackathon",
+      "topic": "AI",
+      "sponsors_text": "Google, TalentCorp, 1337 Ventures",
+      "participants": 3360,
+      "prize": "Mentorship with 1337 Ventures (no cash stated)",
+      "winner": null,
+      "source_url": "https://news.utm.my/2026/05/utm-empowers-next-generation-of-ai-innovators-through-project-2030-myai-future-hackathon/",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H012",
+      "title": "ChampionChip eXperience - Malaysia Edition 2026",
+      "held_on": null,
+      "date_label": "May-Oct 2026",
+      "organiser": "Advanced Semiconductor Academy of Malaysia (ASEM) with Von Braun Labs and the Embassy of Brazil",
+      "city": "Kuala Lumpur",
+      "type": "Competition",
+      "topic": "Semiconductor",
+      "sponsors_text": "Cyberview, Vstecs (main); AWS (technical)",
+      "participants": 654,
+      "prize": null,
+      "winner": "Team No Jam (LaneX)",
+      "source_url": "https://www.thestar.com.my/metro/metro-news/2026/10/29/students-smart-toll-system-wins-chip-design-contest",
+      "program_code": null,
+      "is_demo": true
+    },
+    {
+      "code": "H013",
+      "title": "Melaka Heritage Tourism Hack 2026 (demo)",
+      "held_on": "2026-08-16",
+      "date_label": "Aug 2026",
+      "organiser": "Melaka Factory Futures Network (demo)",
+      "city": "Melaka",
+      "type": "Hackathon",
+      "topic": "Tourism",
+      "sponsors_text": null,
+      "participants": 38,
+      "prize": "RM2,500",
+      "winner": "Jejak Warisan",
+      "source_url": null,
+      "program_code": "P006",
+      "is_demo": true,
+      "_fictional": true
+    }
+  ],
+  "sponsor_topics": [
+    {
+      "topic": "AI",
+      "color": "#4F46E5"
+    },
+    {
+      "topic": "Industry 4.0",
+      "color": "#0E7490"
+    },
+    {
+      "topic": "IoT",
+      "color": "#0891B2"
+    },
+    {
+      "topic": "Semiconductor",
+      "color": "#7C3AED"
+    },
+    {
+      "topic": "Sustainability",
+      "color": "#15803D"
+    },
+    {
+      "topic": "Fintech",
+      "color": "#B45309"
+    },
+    {
+      "topic": "GovTech",
+      "color": "#475569"
+    },
+    {
+      "topic": "Smart city",
+      "color": "#0369A1"
+    },
+    {
+      "topic": "Tourism",
+      "color": "#BE185D"
+    },
+    {
+      "topic": "Retail",
+      "color": "#C2410C"
+    },
+    {
+      "topic": "Supply chain",
+      "color": "#A16207"
+    }
+  ],
+  "sponsors": [
+    {
+      "code": "SP01",
+      "name": "ZTE Malaysia",
+      "initials": "ZM",
+      "brand_color": null,
+      "topics": [
+        "IoT"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP02",
+      "name": "Bosch Rexroth Malaysia",
+      "initials": "BR",
+      "brand_color": null,
+      "topics": [
+        "Industry 4.0"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP03",
+      "name": "Dell Technologies",
+      "initials": "DT",
+      "brand_color": null,
+      "topics": [
+        "AI"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP04",
+      "name": "AWS",
+      "initials": "A",
+      "brand_color": null,
+      "topics": [
+        "AI",
+        "Semiconductor"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP05",
+      "name": "MDEC",
+      "initials": "M",
+      "brand_color": null,
+      "topics": [
+        "AI"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP06",
+      "name": "Google",
+      "initials": "G",
+      "brand_color": null,
+      "topics": [
+        "AI"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP07",
+      "name": "TalentCorp",
+      "initials": "T",
+      "brand_color": null,
+      "topics": [
+        "AI"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP08",
+      "name": "1337 Ventures",
+      "initials": "1V",
+      "brand_color": null,
+      "topics": [
+        "AI"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP09",
+      "name": "Cyberview",
+      "initials": "C",
+      "brand_color": null,
+      "topics": [
+        "Semiconductor"
+      ],
+      "is_demo": true
+    },
+    {
+      "code": "SP10",
+      "name": "Vstecs",
+      "initials": "V",
+      "brand_color": null,
+      "topics": [
+        "Semiconductor"
+      ],
+      "is_demo": true
+    }
+  ],
+  "sponsor_events": [
+    {
+      "sponsor_code": "SP01",
+      "hackathon_code": "H003"
+    },
+    {
+      "sponsor_code": "SP02",
+      "hackathon_code": "H005"
+    },
+    {
+      "sponsor_code": "SP03",
+      "hackathon_code": "H007"
+    },
+    {
+      "sponsor_code": "SP04",
+      "hackathon_code": "H010"
+    },
+    {
+      "sponsor_code": "SP04",
+      "hackathon_code": "H012"
+    },
+    {
+      "sponsor_code": "SP05",
+      "hackathon_code": "H010"
+    },
+    {
+      "sponsor_code": "SP06",
+      "hackathon_code": "H011"
+    },
+    {
+      "sponsor_code": "SP07",
+      "hackathon_code": "H011"
+    },
+    {
+      "sponsor_code": "SP08",
+      "hackathon_code": "H011"
+    },
+    {
+      "sponsor_code": "SP09",
+      "hackathon_code": "H012"
+    },
+    {
+      "sponsor_code": "SP10",
+      "hackathon_code": "H012"
+    }
+  ]
+}
