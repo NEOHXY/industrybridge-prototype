@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Login test · IndustryBridge</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#f4f3ef;--card:#fff;--ink:#1b1f17;--dim:#5f6658;--line:#dcdccf;--ok:#2f6b2a;--bad:#a2312a;--accent:#1b1f17}
+  @media (prefers-color-scheme:dark){:root{--bg:#121510;--card:#1b2015;--ink:#eef0ea;--dim:#a7ad9f;--line:#333a2c;--ok:#9fd38f;--bad:#f0948c;--accent:#c8e88f}}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",Arial,sans-serif}
+  main{max-width:560px;margin:40px auto;padding:0 16px}
+  h1{font-size:22px;margin:0 0 4px}
+  p.sub{color:var(--dim);margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{font:600 14px/1 inherit;padding:11px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  button:disabled{opacity:.5;cursor:default}
+  input{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1;min-width:0}
+  ul{list-style:none;padding:0;margin:0}
+  li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+  li:last-child{border:0}
+  .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+  code{font-size:13px;word-break:break-all}
+  #msg{min-height:1.5em;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Supabase login test</h1>
+  <p class="sub">Part 1 check: the project answers and you can sign in. Nothing else uses this page.</p>
+
+  <section class="card" aria-labelledby="h-status">
+    <h2 id="h-status" style="font-size:15px;margin:0 0 8px">Project</h2>
+    <ul id="checks"><li><span>Checking…</span></li></ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-me">
+    <h2 id="h-me" style="font-size:15px;margin:0 0 8px">Signed in as</h2>
+    <div id="me">Not signed in.</div>
+  </section>
+
+  <section class="card" id="signin" aria-label="Sign in">
+    <div class="row" style="margin-bottom:12px">
+      <button class="primary" id="google" type="button">Sign in with Google</button>
+      <button id="out" type="button" hidden>Sign out</button>
+    </div>
+    <form class="row" id="magic">
+      <label for="email" style="position:absolute;left:-9999px">Email</label>
+      <input id="email" type="email" required placeholder="or get a sign-in link by email" autocomplete="email">
+      <button type="submit">Send link</button>
+    </form>
+  </section>
+  <p id="msg" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const say = (t, cls) => { $('msg').textContent = t; $('msg').className = cls || ''; };
+  const C = window.IB_SUPABASE;
+  const sb = supabase.createClient(C.url, C.key);
+  const back = location.origin + location.pathname;
+
+  // 1. does the project answer, and which sign-in methods are on?
+  const li = (label, ok, note) => `<li><span>${label}</span><span class="${ok ? 'ok' : 'bad'}">${ok ? 'Yes' : 'No'}${note ? ' · ' + note : ''}</span></li>`;
+  try {
+    const r = await fetch(C.url + '/auth/v1/settings', { headers: { apikey: C.key } });
+    const s = await r.json();
+    $('checks').innerHTML = li('Project answers', r.ok) + li('Google sign-in turned on', !!s.external?.google, s.external?.google ? '' : 'turn on in Authentication → Providers')
+      + li('Email sign-in turned on', !!s.external?.email);
+    if (!s.external?.google) $('google').disabled = true;
+  } catch (e) { $('checks').innerHTML = li('Project answers', false, e.message); }
+
+  // 2. who am I? (use the session the listener hands us: calling sb.auth.* inside the listener deadlocks)
+  function show(session) {
+    const user = session?.user;
+    $('me').innerHTML = user
+      ? `<b>${user.email}</b><br><span style="color:var(--dim)">via ${(user.app_metadata?.providers || [user.app_metadata?.provider]).join(' + ')} · user id <code>${user.id}</code></span>`
+      : 'Not signed in.';
+    $('out').hidden = !user;
+    $('google').hidden = !!user;
+    $('magic').hidden = !!user;
+  }
+  sb.auth.onAuthStateChange((_event, session) => show(session));
+
+  const params = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
+  if (params.get('error_description')) say('Sign-in failed: ' + params.get('error_description'), 'bad');
+
+  $('google').onclick = async () => {
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back } });
+    if (error) say(error.message, 'bad');
+  };
+  $('magic').onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithOtp({ email: $('email').value.trim(), options: { emailRedirectTo: back } });
+    say(error ? error.message : 'Check your inbox for the sign-in link.', error ? 'bad' : 'ok');
+  };
+  $('out').onclick = async () => { await sb.auth.signOut(); say('Signed out.'); };
+})();
+</script>
+</body>
+</html>

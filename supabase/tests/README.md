@@ -1,0 +1,31 @@
+# Migration test (T0.3)
+
+Runs every file in `supabase/migrations/` twice on an empty in-memory Postgres (PGlite, no Docker needed),
+then checks the schema rules: one team per student per program, the `exclusive` rule, sign-up trigger,
+receipt codes, score totals, RLS on every table.
+
+```sh
+cd supabase/tests
+npm i --no-save @electric-sql/pglite@0.2.17
+node migrations.test.mjs ../migrations
+```
+
+It prints PASS/FAIL per check and exits with 1 if anything fails.
+
+# RLS test (T1.1)
+
+Acts as each role the way the Supabase API does (anon, student, mentor, client, expert, partner, admin)
+and checks what each one can read and write.
+
+```sh
+node rls.test.mjs ../migrations
+```
+
+# Seed test (T1.2)
+
+Builds `supabase/seed/seed.sql`, loads it twice into a fresh database (the second run must change nothing),
+then checks each act of the demo story in `seed/README.md`.
+
+```sh
+node seed.test.mjs
+```
