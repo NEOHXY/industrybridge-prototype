@@ -4,7 +4,7 @@ import { createLlm, LlmError } from "../_shared/llm/router.ts";
 import { MemoryStore } from "../_shared/llm/store.ts";
 import { MemoryJobsStore, runWorker } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
-import { ROUTER } from "../_shared/llm/config.ts";
+import { JURY, PROVIDERS, ROUTER } from "../_shared/llm/config.ts";
 
 const ALL_KEYS: Record<string, string> = {
   GROQ_API_KEY: "k", GEMINI_API_KEY: "k", CF_API_TOKEN: "k", CF_ACCOUNT_ID: "acc",
@@ -172,6 +172,25 @@ Deno.test("Cloudflare URL gets the account id; JSON mode only where supported", 
   await createLlm({ store: new MemoryStore(), env: (k) => env[k], fetch: mockFetch({}, seen) })({ jobClass: "ib:fast", prompt: "hi", schema });
   assertEquals(seen[0].url, "https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/chat/completions");
   assertEquals(seen[0].body.response_format, undefined);
+});
+
+Deno.test("jury: private submission keeps Gemini/Mistral judges off it via substitutes", async () => {
+  const seen: any[] = [];
+  const llm = createLlm({ store: new MemoryStore(), env: (k) => ALL_KEYS[k], fetch: mockFetch({}, seen) });
+  const pub = await llm({ jobClass: "ib:design", models: JURY.sponsor, prompt: "public work", confidential: false });
+  assertEquals(pub.provider, "gemini");
+  for (const judge of ["sponsor", "social_impact"]) {
+    const r = await llm({ jobClass: "ib:design", models: JURY[judge], prompt: "private work", confidential: true });
+    assert(!PROVIDERS[r.provider as keyof typeof PROVIDERS].trainsOnData, judge);
+    assert(r.fallback, "marked as substitute model");
+  }
+  assert(!seen.slice(1).some((s) => /googleapis|mistral/.test(s.url)));
+});
+
+Deno.test("jury: every judge chain has a non-training model, so private work can always be judged", () => {
+  for (const [judge, chain] of Object.entries(JURY)) {
+    assert(chain.some((m) => !PROVIDERS[m.provider].trainsOnData), judge);
+  }
 });
 
 // ---------- jobs worker ----------

@@ -69,14 +69,21 @@ export const CHAINS: Record<JobClass, ModelRef[]> = {
 /** Job classes that are always confidential, whatever the caller says. */
 export const ALWAYS_CONFIDENTIAL: JobClass[] = ["ib:confidential"];
 
-/** Jury panel (8.7.3): one provider per judge so disagreement is real. */
-export const JURY: Record<string, ModelRef> = {
-  sponsor: M.gemFlash,
-  technical: M.groqQwen,
-  ux: M.cfBig,
-  social_impact: M.misSmall,
-  local_relevance: M.ilmuBig,
-  chair: M.groqBig,
+/**
+ * Jury panel (8.7.3): 5 judges + chair, one provider per judge so disagreement is real.
+ * Each judge has its own model first, then substitutes. Call llm() with
+ * `models: JURY[judge], confidential: !submission.is_public`: for a private
+ * submission the router drops Gemini and Mistral (they train on data), so the
+ * sponsor and social-impact judges move to a non-training substitute and the
+ * score card marks them "substitute model" (result.fallback). celine, 12-11.
+ */
+export const JURY: Record<string, ModelRef[]> = {
+  sponsor:         [M.gemFlash, M.cfBig, M.groqBig],
+  technical:       [M.groqQwen, M.groqBig, M.cfBig],
+  ux:              [M.cfBig, M.groqSmall, M.groqBig],
+  social_impact:   [M.misSmall, M.cfSmall, M.groqSmall],
+  local_relevance: [M.ilmuBig, M.cfBig, M.groqBig],
+  chair:           [M.groqBig, M.cfBig, M.ilmuBig],
 };
 
 export const ROUTER = {
