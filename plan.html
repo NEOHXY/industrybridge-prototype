@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IndustryBridge rebuild plan</title>
+<style>
+:root{--fg:#16181d;--muted:#5d6370;--line:#e2e4e9;--bg:#fafafa;--acc:#3b5bdb}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e7ea;--muted:#a0a5b0;--line:#2c2f36;--bg:#14161a;--acc:#8ea6ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 Inter,"Segoe UI",system-ui,sans-serif}
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;max-width:1280px;margin:0 auto;padding:24px}
+nav{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:13px}
+nav ul{list-style:none;padding:0;margin:0}nav li{margin:4px 0}nav a{color:var(--muted);text-decoration:none}nav a:hover{color:var(--acc)}
+main{min-width:0}h1{font-size:1.9rem;line-height:1.25}h2{margin-top:2.4em;padding-top:.6em;border-top:1px solid var(--line)}h3{margin-top:1.8em}
+a{color:var(--acc)}code{font:13px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.12);padding:1px 4px;border-radius:4px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:rgba(127,127,127,.08)}
+.note{color:var(--muted);font-size:13px}
+@media (max-width:860px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:none}}
+</style></head><body><div class="wrap"><nav><b>Contents</b><div class="toc">
+<ul>
+<li><a href="#00-hackathon-targets">00 / Hackathon targets</a></li>
+<li><a href="#01-in-short">01 / In short</a></li>
+<li><a href="#02-what-exists-today">02 / What exists today</a></li>
+<li><a href="#03-data-inventory">03 / Data inventory</a></li>
+<li><a href="#04-appsheet-bots-12">04 / AppSheet bots (12)</a></li>
+<li><a href="#05-apps-script-every-function-read-line-by-line-on-9-dec">05 / Apps Script, every function (read line by line on 9 Dec)</a></li>
+<li><a href="#06-make-scenarios-and-browser-side-agents">06 / Make scenarios and browser-side agents</a></li>
+<li><a href="#07-target-backend">07 / Target backend</a></li>
+<li><a href="#08-agentic-ai-design">08 / Agentic AI design</a></li>
+<li><a href="#09-frontend">09 / Frontend</a></li>
+<li><a href="#10-phases">10 / Phases</a></li>
+<li><a href="#11-tickets">11 / Tickets</a></li>
+<li><a href="#12-risks-and-open-points">12 / Risks and open points</a></li>
+<li><a href="#13-task-board-celine-kai-li-xinyi">13 / Task board (celine, Kai Li, XinYi)</a></li>
+</ul>
+</div>
+<p class="note">Source of truth: the team's Claude Doc. This page is a published copy.</p></nav><main><h1 id="industrybridge-rebuild-plan-a-standalone-app-without-appsheet-sheets-apps-script-or-make">IndustryBridge rebuild plan: a standalone app without AppSheet, Sheets, Apps Script or Make</h1>
+<p>Dec 9, 2026 · @celine</p>
+<p>This plan has the same shape as the Kitar3D plan. <strong>The new version is a rebuild from scratch: only the existing HTML pages are kept.</strong> Everything else (AppSheet, both sheets, Apps Script, Make, the Cloudflare relay) is used only as a reference for which features to build, and is not migrated or kept compatible. Sections 01 to 06 record what exists today, as a feature spec. Sections 07 to 10 describe what we build. Section 11 lists the tickets. Section 12 lists open risks. Every ticket has an ID (M = must, G = good, N = nice), its dependencies, and a "done when" line, so each one can be opened as a ticket as written.</p>
+<h2 id="00-hackathon-targets">00 / Hackathon targets</h2>
+<p>The rebuild is entered in two hackathons. Their rules set the dates and some of the architecture.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>ForgeHacks December 2026</th>
+<th>Open Agentic Web Challenge (Cognizant)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Link</td>
+<td><a href="https://forgehacks-december-2026.devpost.com/">forgehacks-december-2026.devpost.com</a></td>
+<td><a href="https://cognizant-agenticweb.devpost.com/">cognizant-agenticweb.devpost.com</a></td>
+</tr>
+<tr>
+<td>Build window</td>
+<td>Dec 20 12:00 ET → Dec 27 12:00 ET (<strong>Dec 21 01:00 → Dec 28 01:00 MYT</strong>)</td>
+<td>Nov 11 2026 → <strong>Jan 11 2027 16:00 UTC (Jan 12 00:00 MYT)</strong></td>
+</tr>
+<tr>
+<td>Who</td>
+<td>current students, teams of 1–4</td>
+<td>above the age of majority (18 in Malaysia); no team cap</td>
+</tr>
+<tr>
+<td>Existing work</td>
+<td>allowed only if the project is mainly built during the hackathon; say clearly what was added</td>
+<td>allowed if significantly updated after Nov 11; explain the update</td>
+</tr>
+<tr>
+<td>Must hand in</td>
+<td>public demo video ≤ 3 min; GitHub repo with README; write-up (problem, users, AI use, impact, prior work)</td>
+<td>public URL of the working agentic site; video &lt; 2 min, your own voice, showing it in a browser; screenshots; description</td>
+</tr>
+<tr>
+<td>Tech rule</td>
+<td>any stack, but AI use must be clear</td>
+<td>the site must follow the <a href="https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md">Open Agentic Web MVP spec</a>: <code>agent-manifest.json</code>, a data-only network JSON, <code>links.json</code>, a browser runtime, a UI, and agents that act on the site</td>
+</tr>
+<tr>
+<td>Judged on</td>
+<td>impact, technical/AI use, innovation, completeness, presentation</td>
+<td>technology, design, impact, quality of idea</td>
+</tr>
+<tr>
+<td>Track</td>
+<td>AI + Education (students find, team up for and win industry challenges)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What this changes in the plan</strong></p>
+<ul>
+<li><strong>ForgeHacks decides the schedule.</strong> The bulk of the code has to be written in the build week, so before Dec 21 we only prepare: backup, accounts, schema on paper, seed rows picked, design. The old prototype and this plan are "prior work" in the write-up.</li>
+<li><strong>Seven days is not enough for everything.</strong> Phase 1 builds a demo-ready core (see section 10); the rest moves to Phase 2, which also counts as the "significant update" for Cognizant.</li>
+<li><strong>Cognizant needs agents in the browser.</strong> So the Bridge Match agents get a second face: a data-only agent network served from the site and run in the browser (8.6). Heavy and scheduled work stays in Edge Functions, and the browser agents call it through registered actions.</li>
+<li><strong>One codebase, two submissions.</strong> Same repo and site; each write-up says what was built for that event.</li>
+</ul>
+<h2 id="01-in-short">01 / In short</h2>
+<ul>
+<li><strong>Goal:</strong> rebuild IndustryBridge as a normal standalone web app with its own database, login and AI agents, keeping only the existing HTML pages (index.html and the bridge pages). AppSheet, Google Sheets, Apps Script and Make are not migrated: they are switched off at the end, and nothing from them is kept running or kept compatible.</li>
+<li><strong>Target stack:</strong> a static frontend on Netlify, plus Supabase for everything else: Postgres, Google login, Storage, Edge Functions and pg_cron. All AI calls run server-side through one shared <code>llm()</code> helper (Gemini first, Groq as backup).</li>
+<li><strong>Size of the job:</strong> most of the work is building the backend the HTML pages need (the features behind roughly 400 AppSheet actions and 220 formula columns) and rewriting the agents in TypeScript, using the 2,600 lines of Apps Script only as a reference. Data is not migrated; a seed script loads a chosen demo dataset.</li>
+<li><strong>Order:</strong> schema and demo seed first. Then the API the bridge pages need. Then the agents and scheduled jobs. Then wire index.html and add the screens that only existed in AppSheet.</li>
+<li><strong>Effort:</strong> about 5 weeks for one person full time (Phases 0 to 5 in section 10). With 3 people working in parallel after M10, about 2 to 3 weeks.</li>
+<li><strong>Already broken today:</strong> Make's free credits are used up, so all 8 scenarios are paused and no scraping runs. AppSheet preview also reports "app version 1.000749 is not runnable".</li>
+<li><strong>Decided (9 Dec):</strong> Supabase for the backend. Free tiers of third-party services only, since this is a demo. Make is not ported: its features are rewritten. No data migration: some demo rows are seeded, flagged <code>is_demo</code>. Instagram scraping uses a free third-party scraper.</li>
+</ul>
+<h2 id="02-what-exists-today">02 / What exists today</h2>
+<p>All data lives in 2 Google Sheets. AppSheet, both Apps Script projects, Make and the web pages all read and write those sheets directly.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Name / ID</th>
+<th>Owner</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AppSheet app</td>
+<td>IndustryBridgeAI-733390106 (appId 3c8d21c8…)</td>
+<td>teammate's UTeM account</td>
+<td>Main student and organiser app: 74 tables, 39 slices, 242 views, about 400 actions, 12 bots</td>
+</tr>
+<tr>
+<td>Sheet A "Programs"</td>
+<td>1kTWPk9j…rx90</td>
+<td>teammate</td>
+<td>41 tabs: competitions, teams, members, mentors, Meetup Hall, sponsors, library (AppSheet uses 33)</td>
+</tr>
+<tr>
+<td>Sheet B "IndustryBridge Match — Data"</td>
+<td>1GcV0vOe…T3Eg</td>
+<td>teammate</td>
+<td>18 tabs for Bridge Match: Challenges, Candidates, Proposals, Experts and more</td>
+</tr>
+<tr>
+<td>Apps Script "IndustryBridge AI Engine"</td>
+<td>Code.gs, Match.gs, BridgePages.gs (about 2,000 lines)</td>
+<td>Neoh Xin Yi</td>
+<td>Gemini calls, the Bridge Match agent pipeline, the JSON API the web pages use; AppSheet bots call it too</td>
+</tr>
+<tr>
+<td>Apps Script "IndustryBridge Agents"</td>
+<td>Code.gs (about 650 lines)</td>
+<td>celine</td>
+<td>Daily jobs: start Search Scout, close expired competitions, organiser outreach, newsletter; posters every 5 minutes</td>
+</tr>
+<tr>
+<td>Apps Script "IndustryBridge Mailer"</td>
+<td>Mailer.gs (about 75 lines)</td>
+<td>Kai Li</td>
+<td>AppSheet webhook → "Submission received" receipt email (receipt, title, team, program, round, time); hard-coded token; allow-list of 3 team addresses; 6-hour de-dupe because AppSheet retries. This is the Make feature moved into Apps Script. Rebuilt in M17.</td>
+</tr>
+<tr>
+<td>Make</td>
+<td>org 9722922, 8 scenarios</td>
+<td>celine</td>
+<td>Scrapes Devpost, Luma, web pages, Instagram, RSS; harvests OpenAlex experts. <strong>All paused: credits used up</strong></td>
+</tr>
+<tr>
+<td>Web pages</td>
+<td>index, meetup, challenge, live, match, profile, optout, reset</td>
+<td>repo NEOHXY/industrybridge-prototype</td>
+<td>Hosted on Netlify; invite links point to GitHub Pages; a Streamlit copy in app.py + static/</td>
+</tr>
+<tr>
+<td>Cloudflare Worker</td>
+<td>industrybridge-gemini</td>
+<td>celine</td>
+<td>Public Gemini relay used by the browser (posters, plans, browser-side agents)</td>
+</tr>
+</tbody>
+</table>
+<p>How they call each other:</p>
+<ol>
+<li>A row change in AppSheet fires a bot. The bot calls an AI Engine function (briefChallenge, startScouting, sendInvites…). The function writes Sheet B.</li>
+<li>The web pages GET or POST the AI Engine web app, which reads and writes Sheets A and B.</li>
+<li>At 16:30 every day, the Agents script calls a Make webhook. Make scrapes and appends rows to Programs in Sheet A.</li>
+<li>The other Make scenarios run on their own schedules and write Programs or Experts.</li>
+<li>The browser also calls Gemini directly through the Cloudflare relay (section 06).</li>
+</ol>
+<h2 id="03-data-inventory">03 / Data inventory</h2>
+<p>This is a reference for the new schema and the source of the demo seed; it is not migrated. About 1,500 real rows across both sheets. Many rows are demo data. Row counts are from 9 Dec 2026. Only real columns are listed; AppSheet formula columns are covered in section 09.</p>
+<h3 id="sheet-a-programs">Sheet A "Programs"</h3>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Rows</th>
+<th>Columns</th>
+<th>Sample</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Programs</td>
+<td>16</td>
+<td>program_id, name, host_org, theme, description, deadline_registration, deadline_submission, prize_pool_rm, max/min_team_size, format, status, poster_url, created_by, source_url, confidence, source_platform, last_checked, claimed_by, hidden_reason, cover_data (base64 image), tracks, skills, sponsor_topic, sponsor_topic2, sp_match_at, photos_url, certs_issued_at</td>
+<td>P001 · Gemini No-Code Hackathon 2026 · KPT × Google × Awantec · RM5,000 · Closed</td>
+</tr>
+<tr>
+<td>Copy of Programs</td>
+<td>29</td>
+<td>same as Programs</td>
+<td>old backup, skip</td>
+</tr>
+<tr>
+<td>Teams</td>
+<td>9</td>
+<td>team_id, team_name, program_id, university, member_count, status, total_xp, registration_date, team_leader_email</td>
+<td>T001 · AI Forge · UTeM · 1240 XP</td>
+</tr>
+<tr>
+<td>Members</td>
+<td>18</td>
+<td>member_id, team_id, program_id, full_name, email, university, role, xp_points, joined_date, avatar, title, bio, skills, looking_for, portfolio_url, github_url, linkedin_url</td>
+<td>M001 · Lim Wei Jie · Team Lead</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>7</td>
+<td>task_id, team_id, program_id, title, description, due_date, status, priority, assigned_to, completed_date, hours, start_hour</td>
+<td>TK001 · Complete proposal document · Done</td>
+</tr>
+<tr>
+<td>Submissions</td>
+<td>3</td>
+<td>submission_id, team_id, program_id, round, title, description, app_url, video_url, submitted_at, status, receipt_code, evidence_file, submitted_by</td>
+<td>Round 1 · IB-217fc403-58b0</td>
+</tr>
+<tr>
+<td>Scores</td>
+<td>2</td>
+<td>score_id, submission_id, team_id, judge_email, innovation/creativity/functionality_score, total_score, comments, judged_at, recommendation</td>
+<td>SC001 points to S001, which does not exist</td>
+</tr>
+<tr>
+<td>Modules</td>
+<td>4</td>
+<td>module_id, program_id, title, description, video_url, duration_min, order_num, is_locked, category</td>
+<td>MOD001 · Intro to AppSheet &amp; Gemini AI</td>
+</tr>
+<tr>
+<td>AI_Plans</td>
+<td>3</td>
+<td>plan_id, program_id, generated_by, program_name, theme, duration_weeks, format, prize_rm, objective, milestones_json, generated_at, status, brief</td>
+<td>AP001 · 6 weeks</td>
+</tr>
+<tr>
+<td>Avatars</td>
+<td>30</td>
+<td>avatar_id, name, img_data (base64 webp), w, h, picked_by, picked_at</td>
+<td>FIREFIGHTER</td>
+</tr>
+<tr>
+<td>UserState</td>
+<td>6</td>
+<td>email, featured_idx, dir, alerts_on, alert_topics, alert_format, alert_local_only, alert_field, mode, account_type</td>
+<td>per-user carousel position and alert settings</td>
+</tr>
+<tr>
+<td>Reminders</td>
+<td>3</td>
+<td>reminder_id, email, program_id, remind_on, created_at, sent</td>
+<td>unsent</td>
+</tr>
+<tr>
+<td>Mentors</td>
+<td>9</td>
+<td>mentor_id, name, email, title, organization, expertise, bio, photo, mentor_type, linkedin, company_website, member_id, verified, verified_by, verified_at</td>
+<td>Dr. Sara Lim · UTeM FAIX</td>
+</tr>
+<tr>
+<td>Mentor_Invites / Slots / Comments / Reviews / Applications / Invite_Links</td>
+<td>6 / 11 / 2 / 3 / 1 / 3</td>
+<td>invites, bookable slots, comments on submissions, star ratings, applications, invite codes</td>
+<td>GNC26-MENTOR</td>
+</tr>
+<tr>
+<td>Hall_Record</td>
+<td>11</td>
+<td>record_id, member_id, program_name, result, project, photos_url</td>
+<td>Retail AI Sprint · Winner</td>
+</tr>
+<tr>
+<td>Rooms / Room_Members</td>
+<td>6 / 7</td>
+<td>room_id, program_id, host_member_id, description, need, chat_link, status, megaphone_at, team_id / rm_id, room_id, member_id, role, state, direction</td>
+<td>R001 · Health triage chatbot</td>
+</tr>
+<tr>
+<td>Hackathon_Library</td>
+<td>65</td>
+<td>hackathon_id, title, date, year, month, organiser, city, type, topic, sponsors, participants, prize, winner, source_url</td>
+<td>H001 · Sea x OpenAI Regional Codex Hackathon</td>
+</tr>
+<tr>
+<td>Sponsors / Sponsor_Events / Sponsor_Topics / Sponsor_Matches / Sponsor_Outreach</td>
+<td>76 / 105 / 21 / 34 / 1</td>
+<td>sponsor profiles, sponsor ↔ hackathon links, topics, program ↔ sponsor matches, outreach pipeline</td>
+<td>google · 5 events</td>
+</tr>
+<tr>
+<td>Hack_Months / Hack_Years</td>
+<td>12 / 3</td>
+<td>chart helpers</td>
+<td>replace with SQL</td>
+</tr>
+<tr>
+<td>Saved_Programs, Event_Media, Program_Resources, Claim_Requests</td>
+<td>5 / 13 / 1 / 1</td>
+<td>bookmarks, photos and certificates, organiser files, organiser claims</td>
+<td></td>
+</tr>
+<tr>
+<td>Subscribers, Newsletter_Log, Outreach_Log</td>
+<td>1 / 5 / 5</td>
+<td>old form replies, sent newsletters, organiser invite drafts</td>
+<td></td>
+</tr>
+<tr>
+<td>IG_Sources / Web_Sources</td>
+<td>12 / 15</td>
+<td>handle, name, kind / url, type, label, status</td>
+<td>vhack.usm</td>
+</tr>
+<tr>
+<td>Demo_Controls, Reports</td>
+<td>0</td>
+<td>empty</td>
+<td>skip</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sheet-b-industrybridge-match-data">Sheet B "IndustryBridge Match — Data"</h3>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Rows</th>
+<th>Columns</th>
+<th>Sample</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Challenges</td>
+<td>9</td>
+<td>45 columns: challenge_id, owner_*, title, problem_text, budget_band, deadline, location_state, confidentiality, status, brief fields, track scores, route comparison, market_low/high/note, bid_deadline, selected_proposal, program_id, client_link…</td>
+<td>CH001 · Catch cracked and misaligned chip packages · Engaged</td>
+</tr>
+<tr>
+<td>Candidates</td>
+<td>92</td>
+<td>cand_id, challenge_id, solver_type, solver_id, solver_name, org, rank, score, fit_*, evidence, risks, invite, email_to, email_subject, email_body, guardian, sent_at, response, responded_at</td>
+<td>CHbcabc-E1 · Expert · 49</td>
+</tr>
+<tr>
+<td>Proposals</td>
+<td>4</td>
+<td>27 columns: approach, weeks, cost_rm, team, students, ai_<em>, status, payment_terms, ip_terms, support_months, vs_market, bid_round, counter_</em>, decided_at</td>
+<td>ASI System Integrator · RM85,000 · Selected</td>
+</tr>
+<tr>
+<td>Engagements</td>
+<td>3</td>
+<td>engagement_id, challenge_id, proposal_id, solver_*, agreement_type/status, start/end_date, status, milestones</td>
+<td>Service agreement · Active</td>
+</tr>
+<tr>
+<td>EngagementMembers / QnA / OptOut / PartnerProjects</td>
+<td>0</td>
+<td>see AppSheet columns</td>
+<td>empty</td>
+</tr>
+<tr>
+<td>Experts / Publications / Grants</td>
+<td>25 / 78 / 8</td>
+<td>OpenAlex profile fields, papers, UTeM grants</td>
+<td>OA-A5005161117 · h-index 31</td>
+</tr>
+<tr>
+<td>Partners</td>
+<td>36</td>
+<td>partner_id, company, website, state, size, services, past_projects, clients, source, claimed, opt_out</td>
+<td>Visynamics Holdings · Melaka</td>
+</tr>
+<tr>
+<td>Organisations / OrgMembers</td>
+<td>2 / 6</td>
+<td>client organisations and their users</td>
+<td>ORG-001 · Starter</td>
+</tr>
+<tr>
+<td>AgentRuns</td>
+<td>172</td>
+<td>run_id, challenge_id, agent, status, started_at, finished_at, note</td>
+<td>A1 Scoper + A2 Router · Done</td>
+</tr>
+<tr>
+<td>Publish_Menu, DemoSnapshot, Benchmark</td>
+<td>2 / 10 / 10</td>
+<td>menu config, demo snapshot, Router accuracy runs</td>
+<td>hard-code or archive</td>
+</tr>
+</tbody>
+</table>
+<p>The repo's <code>match-experts.json</code> (74 KB) is a second snapshot of the UTeM expert directory, used by profile.html in demo mode.</p>
+<h2 id="04-appsheet-bots-12">04 / AppSheet bots (12)</h2>
+<table>
+<thead>
+<tr>
+<th>Bot</th>
+<th>Trigger</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Submission Receipt</td>
+<td>new Submissions row</td>
+<td>Emails the team a receipt (CC organiser, BCC two student accounts)</td>
+</tr>
+<tr>
+<td>AI Program Planner</td>
+<td>AI_Plans status = Generating</td>
+<td><code>generatePlan</code> → writes the plan back</td>
+</tr>
+<tr>
+<td>Daily reminder</td>
+<td>09:00 MYT</td>
+<td>Sends due Reminders, marks them sent</td>
+</tr>
+<tr>
+<td>Certificate PDF</td>
+<td>new Certificate row in Event_Media</td>
+<td>Fills a Google Doc template → A4 PDF in Drive</td>
+</tr>
+<tr>
+<td>Auto add to Library</td>
+<td>Program closed or past deadline</td>
+<td>Copies it to Hackathon_Library</td>
+</tr>
+<tr>
+<td>Match · Brief / Scout / Invite / Compare</td>
+<td>Challenges.status = Briefing / Scouting / Inviting / Comparing</td>
+<td><code>briefChallenge</code> / <code>startScouting</code> / <code>sendInvites</code> / <code>compareProposals</code></td>
+</tr>
+<tr>
+<td>Match · Choose route</td>
+<td>selected_track changed</td>
+<td><code>chooseTrack</code></td>
+</tr>
+<tr>
+<td>Match · Counter</td>
+<td>Proposals.counter_status = Sent</td>
+<td><code>notifyCounter</code></td>
+</tr>
+<tr>
+<td>Match · Select</td>
+<td>Proposals.status = Selected</td>
+<td><code>startProject</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="05-apps-script-every-function-read-line-by-line-on-9-dec">05 / Apps Script, every function (read line by line on 9 Dec)</h2>
+<p>The account has 5 Apps Script projects. Three "Untitled project" ones (Firdaus, Chong Kai Li, celine) contain only the empty default <code>myFunction</code> and are ignored.</p>
+<h3 id="ai-engine-codegs-entry-point-and-programs-ai">AI Engine · Code.gs (entry point and Programs AI)</h3>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Called by</th>
+<th>Does</th>
+<th>New home</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>doGet</code> / <code>doPost</code></td>
+<td>pages, AppSheet</td>
+<td>Route to BridgePages first; doPost otherwise runs one of 9 functions by name and returns the result split by <code>§</code> into f1, f2…</td>
+<td><code>bridge</code> and <code>ai</code> functions</td>
+</tr>
+<tr>
+<td><code>rateLimit_</code></td>
+<td>doPost</td>
+<td>60 calls per 10 minutes, global</td>
+<td>per-user limit</td>
+</tr>
+<tr>
+<td><code>callGemini_</code></td>
+<td>below</td>
+<td>Tries 4 Gemini models twice each, JSON schema output</td>
+<td><code>llm()</code></td>
+</tr>
+<tr>
+<td><code>generatePlan</code></td>
+<td>AI Program Planner bot</td>
+<td>Theme, weeks, format, prize, objective, 4–6 milestones, poster headline and tagline</td>
+<td>M17</td>
+</tr>
+<tr>
+<td><code>reviewSubmission</code></td>
+<td>after a submission</td>
+<td>AI first-pass judge: innovation, creativity, functionality 1–10 each; Advance at 21+, Hold at 15–20, else Reject; two-sentence comment</td>
+<td>M17</td>
+</tr>
+<tr>
+<td><code>posterCopy</code></td>
+<td>AppSheet</td>
+<td>Headline, tagline, call to action, 3 hashtags</td>
+<td>G5</td>
+</tr>
+<tr>
+<td><code>teamCoach</code></td>
+<td>AppSheet</td>
+<td>One next-step tip from the team's tasks and days to deadline</td>
+<td>G9</td>
+</tr>
+<tr>
+<td><code>sponsorReport</code></td>
+<td>AppSheet</td>
+<td>Sponsor report from stats, written to a new Google Doc</td>
+<td>G10</td>
+</tr>
+<tr>
+<td><code>testGemini</code>, <code>listModels</code></td>
+<td>editor</td>
+<td>tests</td>
+<td>not ported</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ai-engine-matchgs-bridge-match-agents-1352-lines">AI Engine · Match.gs (Bridge Match agents, 1,352 lines)</h3>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Called by</th>
+<th>Does</th>
+<th>New home</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>briefChallenge</code></td>
+<td>Brief bot</td>
+<td>A1 Scoper + A2 Router: brief, keywords, skills, deliverables, readiness, 3 route scores, KPIs, data needed, funding hint (from a fixed list of 4 schemes), market price range; ticks routes scoring 60+; calls <code>routeCompare_</code>; status → Briefed</td>
+<td>M11</td>
+</tr>
+<tr>
+<td><code>marketRange_</code></td>
+<td>briefChallenge</td>
+<td>Cleans the AI price range; falls back to the client budget band ±30%</td>
+<td>M11</td>
+</tr>
+<tr>
+<td><code>routeCompare_</code>, <code>routeRules_</code></td>
+<td>briefChallenge</td>
+<td>A2b: cost, time and reason for each route, one recommendation (two if within 10 points); rule-based fallback</td>
+<td>M11</td>
+</tr>
+<tr>
+<td><code>startScouting</code></td>
+<td>Scout bot</td>
+<td>Always runs both Research and Partner scouting; status → Shortlisted</td>
+<td>M12, M13</td>
+</tr>
+<tr>
+<td><code>scoutResearch_</code>, <code>embedSims_</code>, <code>stems_</code>, <code>overlap_</code></td>
+<td>startScouting</td>
+<td>R1–R4 + S1 Matchmaker: a grant counts only if it shares 2+ word stems with the problem; pre-rank by embedding 0.65 + keywords 0.35 + industry-grant bonus; Gemini re-scores the top 20 on 6 parts with caps; top 8 → Candidates</td>
+<td>M12</td>
+</tr>
+<tr>
+<td><code>scoutPartners_</code>, <code>callGeminiText_</code>, <code>parseJsonArray_</code></td>
+<td>startScouting</td>
+<td>P1 Vendor Scout + P2 Portfolio: Gemini with Google Search finds 6 Malaysian solution companies (not equipment makers); on failure, picks only from Partners marked Verified</td>
+<td>M13</td>
+</tr>
+<tr>
+<td><code>scoutOpen_</code>, <code>studentFit_</code></td>
+<td>nothing (dead code)</td>
+<td>old Open Scout</td>
+<td>not ported</td>
+</tr>
+<tr>
+<td><code>chooseTrack</code>, <code>inviteStudents_</code></td>
+<td>Choose route bot</td>
+<td>Research/Partner → Shortlisted. Open → creates a hackathon in Programs (registration +21 days, submission +42 days, prize 5k or 10k), status → Engaged, emails the top 10 students by skill</td>
+<td>M16</td>
+</tr>
+<tr>
+<td><code>sendInvites</code></td>
+<td>Invite bot</td>
+<td>S3 Guardian (opted out, invited in last 7 days, no email) + S2 Messenger (one call drafts every email, under 120 words, hides company name unless public); GmailApp; DEMO_MODE sends all to DEMO_INBOX; status → Invited</td>
+<td>M14</td>
+</tr>
+<tr>
+<td><code>compareProposals</code></td>
+<td>Compare bot</td>
+<td>S4 Proposal Analyst: 0–100 score, strengths, gaps, interview questions, track note per bid, summary, recommendation; status → <strong>Selecting</strong></td>
+<td>M16</td>
+</tr>
+<tr>
+<td><code>notifyCounter</code></td>
+<td>Counter bot, client page</td>
+<td>Emails the solver about a counter-offer; counter_status → Pending; challenge → Negotiating</td>
+<td>M16</td>
+</tr>
+<tr>
+<td><code>startProject</code>, <code>planMilestones_</code></td>
+<td>Select bot, client page</td>
+<td>Winner → Selected, others → Not selected; Project Planner writes 4–5 milestones; Engagements row; emails winner and others; status → Engaged</td>
+<td>M16</td>
+</tr>
+<tr>
+<td><code>bidMail_</code>, <code>sig_</code>, <code>webAppUrl_</code></td>
+<td>above</td>
+<td>Send mail with opt-out link; HMAC link signing (LINK_SECRET)</td>
+<td>M8, M15</td>
+</tr>
+<tr>
+<td><code>matchPage_</code>, <code>submitProposal</code></td>
+<td>old invite links</td>
+<td>Old server-rendered invite page, replaced by challenge.html</td>
+<td>not ported</td>
+</tr>
+<tr>
+<td><code>benchmarkRouter</code></td>
+<td>editor</td>
+<td>10 labelled problems to measure Router accuracy</td>
+<td>G11</td>
+</tr>
+<tr>
+<td><code>resetDemo</code>, <code>saveDemoSnapshot</code>, <code>restoreDemo</code>, <code>resetDemoAll</code></td>
+<td>editor, reset page</td>
+<td>Restore demo challenges CH001 and CHbcabc from a hidden snapshot tab</td>
+<td>G8</td>
+</tr>
+<tr>
+<td><code>seedPartners</code>, <code>seedSolutionPartners</code></td>
+<td>editor</td>
+<td>5 equipment makers (relabelled) and 9 verified solution companies</td>
+<td>seeded by M6</td>
+</tr>
+<tr>
+<td><code>runNow</code>, <code>test*</code>, <code>rescoutLatest</code>, <code>showShortlist</code>, sheet helpers</td>
+<td>editor, internal</td>
+<td>rehearsal tools and sheet read/write helpers</td>
+<td>replaced by the database</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ai-engine-bridgepagesgs-web-api-559-lines">AI Engine · BridgePages.gs (web API, 559 lines)</h3>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Does</th>
+<th>Auth today</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET <code>bid</code></td>
+<td>Solver's sealed bid page: challenge, own score, own bid, counter-offer, decision, milestones, Q&amp;A</td>
+<td>signed invite link</td>
+</tr>
+<tr>
+<td>GET <code>live</code></td>
+<td>live.html: challenge, last 40 agent runs, candidates, bid count (no prices), winner</td>
+<td>none</td>
+</tr>
+<tr>
+<td>GET <code>pool</code></td>
+<td>All experts and companies not opted out (network view)</td>
+<td>none</td>
+</tr>
+<tr>
+<td>GET <code>profile</code></td>
+<td>Public expert or company profile with papers, grants, projects</td>
+<td>none</td>
+</tr>
+<tr>
+<td>GET <code>links</code></td>
+<td>All invite links and the client link for one challenge</td>
+<td>ADMIN_KEY</td>
+</tr>
+<tr>
+<td>GET <code>clientBids</code></td>
+<td>Client sees all bids with prices and AI scores</td>
+<td>signed client link</td>
+</tr>
+<tr>
+<td>GET <code>hall</code></td>
+<td>Meetup Hall members (no emails), records, teams, rooms</td>
+<td>none</td>
+</tr>
+<tr>
+<td>GET <code>resetDemo</code>, <code>ping</code></td>
+<td>Reset CH001; health check</td>
+<td>fixed signature; none</td>
+</tr>
+<tr>
+<td>POST <code>respond</code>, <code>submitBid</code>, <code>respondCounter</code>, <code>askQuestion</code></td>
+<td>Solver replies, bids or revises, answers a counter, asks a question</td>
+<td>signed invite link</td>
+</tr>
+<tr>
+<td>POST <code>claim</code>, <code>saveProfile</code></td>
+<td>Claim a profile with a work email on the same domain, then edit or hide it</td>
+<td>domain check + edit key</td>
+</tr>
+<tr>
+<td>POST <code>optout</code>, <code>undoOptout</code></td>
+<td>Opt out of everything or one topic; undo</td>
+<td>signed invite link</td>
+</tr>
+<tr>
+<td>POST <code>clientCounter</code>, <code>clientAccept</code></td>
+<td>Client counters (calls notifyCounter) or accepts (calls startProject)</td>
+<td>signed client link</td>
+</tr>
+</tbody>
+</table>
+<h3 id="agents-codegs-celines-project">Agents · Code.gs (celine's project)</h3>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Called by</th>
+<th>Does</th>
+<th>New home</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>doGet</code>, <code>resetDemo</code>, <code>runSearchScout</code></td>
+<td>AppSheet buttons</td>
+<td><code>?action=reset</code> deletes agent-found Programs rows; <code>?action=search</code> calls the Make webhook</td>
+<td>G8, M18</td>
+</tr>
+<tr>
+<td><code>dailySearchScout</code></td>
+<td>daily 16:30</td>
+<td>Calls the Make webhook</td>
+<td>M18</td>
+</tr>
+<tr>
+<td><code>closeExpired</code></td>
+<td>daily 17:00</td>
+<td>Active competitions past deadline → Closed</td>
+<td>M19</td>
+</tr>
+<tr>
+<td><code>inviteOrganisers</code>, <code>draftInvite_</code></td>
+<td>daily 17:15</td>
+<td>3 agent-found events per run; Gemini drafts an invitation to the organiser; demo mode sends the draft to the owner only</td>
+<td>M19</td>
+</tr>
+<tr>
+<td><code>sendNewsletter</code> and helpers</td>
+<td>daily 17:45</td>
+<td>Reads alert settings from UserState, picks up to 8 new matching events, Gemini writes one "why this fits you" line each, sends HTML email, logs it</td>
+<td>M19</td>
+</tr>
+<tr>
+<td><code>fillPosters</code>, <code>findPoster_</code>, <code>fillCovers_</code>, <code>toDataUri_</code></td>
+<td>every 5 minutes</td>
+<td>Takes the og:image (Devpost via its API) as poster; resizes through images.weserv.nl into a base64 WebP stored in a sheet cell</td>
+<td>G5</td>
+</tr>
+<tr>
+<td><code>callAI_</code></td>
+<td>internal</td>
+<td>3 Gemini flash-lite models, then Groq gpt-oss-120b</td>
+<td><code>llm()</code></td>
+</tr>
+<tr>
+<td><code>setupNewsletter</code>, <code>setup*Trigger</code>, <code>test*</code></td>
+<td>one-off, editor</td>
+<td>old Google Form, trigger setup, tests</td>
+<td>not ported</td>
+</tr>
+</tbody>
+</table>
+<h2 id="06-make-scenarios-and-browser-side-agents">06 / Make scenarios and browser-side agents</h2>
+<h3 id="make-8-scenarios-all-paused-not-ported-features-rewritten-in-m18-g1g3">Make (8 scenarios, all paused). Not ported: features rewritten in M18, G1–G3</h3>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>ID</th>
+<th>Flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search Scout Launcher</td>
+<td>8776846</td>
+<td>Webhook → runs 8761517</td>
+</tr>
+<tr>
+<td>Search Scout</td>
+<td>8761517</td>
+<td>Devpost <code>/api/hackathons?status=open</code> + Luma discover API → Gemini (Groq fallback) filters and structures → new rows in Programs</td>
+</tr>
+<tr>
+<td>Web Source scraper</td>
+<td>8757823</td>
+<td>Web_Sources → fetch page → HTML to text → Gemini extracts events → Programs</td>
+</tr>
+<tr>
+<td>IG scraper</td>
+<td>8757023</td>
+<td>IG_Sources → recent posts (Instagram for Business) → Gemini checks it is a real competition → Programs</td>
+</tr>
+<tr>
+<td>RSS scraper</td>
+<td>8754506</td>
+<td>RSS → Gemini → Programs</td>
+</tr>
+<tr>
+<td>Source Scout</td>
+<td>8768013</td>
+<td>Finds new organiser accounts mentioned in posts → IG_Sources</td>
+</tr>
+<tr>
+<td>Demo Reset</td>
+<td>8769204</td>
+<td>Deletes Search Scout rows</td>
+</tr>
+<tr>
+<td>R0 Expert Harvester</td>
+<td>8860177</td>
+<td>OpenAlex authors at Malaysian universities → Experts, then their works → Publications</td>
+</tr>
+</tbody>
+</table>
+<h3 id="agents-that-run-in-the-browser-today">Agents that run in the browser today</h3>
+<p>match.html and index.html run their own copies of the agents and call Gemini from the browser, with a personal key from localStorage or through the public Cloudflare relay.</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Agent</th>
+<th>Problem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>match.html steps 2–5, index.html Bridge</td>
+<td>Scoper/Router, Matchmaker, Vendor Scout, Guardian/Messenger, Proposal Analyst</td>
+<td>Three copies of the prompts (Apps Script, match.html, index.html). Matchmaker has no embeddings, so scores differ from the backend. Guardian only writes a log line and checks nothing. Step 5 has Gemini invent bids.</td>
+</tr>
+<tr>
+<td>index.html Organizer</td>
+<td>Program Planner (<code>aiPlanFor</code>), poster colours, poster image (<code>gemImage</code>)</td>
+<td>Duplicates generatePlan</td>
+</tr>
+</tbody>
+</table>
+<p>Fix in M22: one copy of every prompt in <code>supabase/functions/_shared/prompts/</code>; the browser only calls Edge Functions; simulated bids are allowed only on <code>is_demo</code> challenges; the relay is shut down.</p>
+<h2 id="07-target-backend">07 / Target backend</h2>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Choice</th>
+<th>Replaces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Database</td>
+<td>Supabase Postgres</td>
+<td>both Sheets; AppSheet formula columns become SQL views</td>
+</tr>
+<tr>
+<td>Login</td>
+<td>Supabase Auth: Google + email magic link</td>
+<td>AppSheet login, USEREMAIL()</td>
+</tr>
+<tr>
+<td>Permissions</td>
+<td>Row Level Security + <code>user_roles</code> table</td>
+<td>AppSheet security filters</td>
+</tr>
+<tr>
+<td>CRUD</td>
+<td>supabase-js from the browser, protected by RLS</td>
+<td>\~400 AppSheet actions</td>
+</tr>
+<tr>
+<td>Multi-step writes</td>
+<td>Postgres functions (RPC) in one transaction: register_team, join_room, book_slot, issue_certificates, archive_program…</td>
+<td>AppSheet action chains, LockService</td>
+</tr>
+<tr>
+<td>Server logic and AI</td>
+<td>Supabase Edge Functions (TypeScript): <code>bridge</code>, <code>ai</code>, <code>agents</code>, <code>scouts</code>, <code>notify</code></td>
+<td>both Apps Script projects, Make, AppSheet bots</td>
+</tr>
+<tr>
+<td>Jobs</td>
+<td><code>jobs</code> table + worker run every minute by pg_cron</td>
+<td>bots waiting on Apps Script (6-minute limit)</td>
+</tr>
+<tr>
+<td>Schedules</td>
+<td>pg_cron + pg_net</td>
+<td>Apps Script triggers, Make schedules</td>
+</tr>
+<tr>
+<td>Files</td>
+<td>Supabase Storage buckets: avatars, covers, certificates, evidence, cv</td>
+<td>base64 in cells, Drive folders</td>
+</tr>
+<tr>
+<td>Email</td>
+<td>Brevo free plan (300/day), one <code>sendEmail()</code> helper, every send logged</td>
+<td>GmailApp</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td>HTML template rendered to PDF in an Edge Function</td>
+<td>Google Doc template</td>
+</tr>
+<tr>
+<td>Hosting</td>
+<td>Netlify only</td>
+<td>Netlify + GitHub Pages + Streamlit</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>Supabase secrets: GEMINI_API_KEY, GROQ_API_KEY, LINK_SECRET, BREVO_API_KEY, APIFY_TOKEN</td>
+<td>script properties, constants in code</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Email choice changed in review:</strong> Resend's free test sender only delivers to the Resend account owner's own address, so it cannot invite experts or students without a verified domain, and we have none. Brevo's free plan allows 300 emails a day. Whether a single verified Gmail sender is accepted and lands outside spam must be checked in M15.</p>
+<h3 id="schema-old-tabs-as-reference-names-may-change-freely">Schema (old tabs as reference; names may change freely)</h3>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Tables</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>People</td>
+<td>profiles, user_roles, user_prefs</td>
+<td>One auth user = one profile. Today a person is spread across Members, Mentors, UserState, OrgMembers, Subscribers, joined by email. Roles: student, mentor, organiser, client, expert, partner, admin</td>
+</tr>
+<tr>
+<td>Competitions</td>
+<td>programs, program_resources, modules, saved_programs, reminders, claim_requests</td>
+<td>posters in Storage; tracks and skills as arrays; <code>source_id</code>, <code>review_status</code> for scraped events</td>
+</tr>
+<tr>
+<td>Teams</td>
+<td>teams, team_members, tasks, submissions, scores, mentor_comments</td>
+<td>team_members links profiles, teams and programs; total_score and receipt_code are generated columns</td>
+</tr>
+<tr>
+<td>Mentors</td>
+<td>mentors, mentor_invites, mentor_invite_links, mentor_slots, mentor_reviews, mentor_applications</td>
+<td>mentor rows link to profiles</td>
+</tr>
+<tr>
+<td>Meetup Hall</td>
+<td>rooms, room_members, hall_records</td>
+<td>room chat on Supabase Realtime</td>
+</tr>
+<tr>
+<td>Library and sponsors</td>
+<td>hackathon_library, sponsors, sponsor_events, sponsor_topics, sponsor_matches, sponsor_outreach</td>
+<td>month and year charts come from SQL</td>
+</tr>
+<tr>
+<td>Media</td>
+<td>event_media, certificates</td>
+<td>certificates get their own table with a verify code</td>
+</tr>
+<tr>
+<td>Bridge Match</td>
+<td>organisations, org_members, challenges, challenge_briefs, candidates, invitations, proposals, engagements, engagement_members, qna, optouts</td>
+<td>status enum: Draft, Briefing, Briefed, Scouting, Shortlisted, Inviting, Invited, Receiving, Comparing, Selecting, Negotiating, Engaged</td>
+</tr>
+<tr>
+<td>Expert index</td>
+<td>experts, publications, grants, partners, partner_projects, expert_embeddings (pgvector)</td>
+<td>embeddings stored, not recomputed every run</td>
+</tr>
+<tr>
+<td>Scraping</td>
+<td>sources, scrape_runs, scraped_items</td>
+<td>web, RSS, Instagram, Devpost and Luma sources in one table</td>
+</tr>
+<tr>
+<td>Logs</td>
+<td>agent_runs, ai_calls, jobs, email_log</td>
+<td>input and output JSON, model, tokens, duration, error</td>
+</tr>
+</tbody>
+</table>
+<h3 id="schedules-pg_cron-malaysia-time">Schedules (pg_cron, Malaysia time)</h3>
+<table>
+<thead>
+<tr>
+<th>When</th>
+<th>Job</th>
+<th>Replaces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>every minute</td>
+<td>jobs worker</td>
+<td>new</td>
+</tr>
+<tr>
+<td>09:00 daily</td>
+<td>registration reminders</td>
+<td>AppSheet reminder bot</td>
+</tr>
+<tr>
+<td>16:30 daily</td>
+<td>Event Scout: Devpost, Luma, web, RSS, Instagram</td>
+<td>Agents script + Make</td>
+</tr>
+<tr>
+<td>17:00 daily</td>
+<td>close expired, archive to library, fill posters for new events</td>
+<td>Agents script + AppSheet bot</td>
+</tr>
+<tr>
+<td>17:15 daily</td>
+<td>organiser outreach drafts</td>
+<td>Agents script</td>
+</tr>
+<tr>
+<td>17:45 daily</td>
+<td>personalised newsletter</td>
+<td>Agents script</td>
+</tr>
+<tr>
+<td>weekly</td>
+<td>Source Scout, OpenAlex expert harvest</td>
+<td>Make</td>
+</tr>
+<tr>
+<td>daily, outside Supabase</td>
+<td>keep-alive: a GitHub Actions cron reads one row through the REST API (M24)</td>
+<td>new; stops the free project pausing</td>
+</tr>
+</tbody>
+</table>
+<h2 id="08-agentic-ai-design">08 / Agentic AI design</h2>
+<p>Every agent runs in one framework. A job goes into <code>jobs</code>; the worker runs it; each step writes <code>agent_runs</code>; each model call writes <code>ai_calls</code>. Runs can be retried, are visible live, and are free of the Apps Script 6-minute limit. The Apps Script prompts are a good starting point but are not a contract.</p>
+<ul>
+<li><code>runAgent(name, input)</code>: one step at a time per challenge.</li>
+<li><code>llm(prompt, schema, opts)</code>: Gemini flash-lite → Gemini flash → Groq; JSON schema enforced; backoff on 429 and 5xx; optional Google Search grounding and <code>gemini-embedding-001</code>. Model names come from config, not code.</li>
+<li>Guardrails in code, not prompts: DEMO_MODE redirects every outgoing email to DEMO_INBOX; every email passes Guardian (opt-outs, one invite per person per week, contact must exist); prompts forbid invented facts.</li>
+</ul>
+<h3 id="81-bridge-match-pipeline">8.1 Bridge Match pipeline</h3>
+<p>A change to <code>challenges.status</code> enqueues a job.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Agent</th>
+<th>Writes</th>
+<th>Old function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Briefing → Briefed</td>
+<td>A1 Scoper + A2 Router + A2b Route Compare</td>
+<td>brief, route scores, route costs and recommendation, market range</td>
+<td>briefChallenge</td>
+</tr>
+<tr>
+<td>Scouting → Shortlisted</td>
+<td>R1–R4 + S1 Matchmaker, P1 Vendor Scout + P2 Portfolio (both always run)</td>
+<td>candidates</td>
+<td>startScouting</td>
+</tr>
+<tr>
+<td>route choice</td>
+<td>client picks a route; Open creates a public Program and invites students</td>
+<td>program, emails</td>
+<td>chooseTrack</td>
+</tr>
+<tr>
+<td>Inviting → Invited</td>
+<td>S3 Guardian + S2 Messenger</td>
+<td>invitations, emails</td>
+<td>sendInvites</td>
+</tr>
+<tr>
+<td>Receiving</td>
+<td>solvers bid and ask on challenge.html</td>
+<td>proposals, qna, vs_market</td>
+<td>bridge API</td>
+</tr>
+<tr>
+<td>Comparing → Selecting</td>
+<td>S4 Proposal Analyst</td>
+<td>ai_score, strengths, gaps, questions, summary</td>
+<td>compareProposals</td>
+</tr>
+<tr>
+<td>Negotiating</td>
+<td>counter-offer notice</td>
+<td>email; solver accepts, revises or withdraws</td>
+<td>notifyCounter</td>
+</tr>
+<tr>
+<td>Engaged</td>
+<td>Project Planner</td>
+<td>engagement with milestones; emails to all bidders</td>
+<td>startProject</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Bridge Match status flow</strong></p>
+<ol>
+<li><strong>Draft</strong> → <strong>Briefing</strong> → <strong>Briefed</strong> (S1 brief agent)</li>
+<li><strong>Scouting</strong> → <strong>Shortlisted</strong> (S2 scout agent)</li>
+<li>Route choice: <strong>Inviting</strong> → <strong>Invited</strong> → <strong>Receiving</strong> (S3 invites, proposals come in). Open route instead: publish a new public Program.</li>
+<li><strong>Comparing</strong> → <strong>Selecting</strong> (S4 compare agent writes a ranked shortlist)</li>
+<li><strong>Negotiating</strong> (only if the client counters) → <strong>Engaged</strong> (S5 kickoff + milestones)</li>
+</ol>
+<h3 id="82-event-scout-replaces-make">8.2 Event Scout (replaces Make)</h3>
+<p>One pipeline with one adapter per source: Devpost API, Luma discover API, web pages, RSS, Instagram.</p>
+<ol>
+<li>Fetch with the adapter.</li>
+<li>Gemini extracts title, organiser, deadlines, format, place, prize, link, topic, is-real-competition, in-Malaysia-or-online, confidence.</li>
+<li>De-duplicate by normalised URL and fuzzy title; existing rows get <code>last_checked</code>.</li>
+<li>Write to <code>scraped_items</code>; complete, high-confidence items publish as programs, the rest go to an admin review queue.</li>
+<li>Fill the poster into Storage; match sponsor topics.</li>
+<li>Weekly Source Scout adds new organiser accounts to <code>sources</code> as pending.</li>
+</ol>
+<p><strong>Instagram (decided: free third-party scraper):</strong> the <code>fetch_ig</code> adapter calls an Apify Instagram actor. The free plan includes $5 of usage a month, and these actors charge about $0.2–0.3 per 1,000 posts, so a dozen accounts a day fits easily. The job stops for the day when the credit runs out. Scraping is a grey area under Instagram's terms; Meta's official Business Discovery API is the fallback if the scraper breaks.</p>
+<h3 id="83-expert-harvester">8.3 Expert Harvester</h3>
+<p>Weekly: OpenAlex authors at Malaysian universities → experts; their recent works → publications; refresh embeddings. UTeM grants are loaded once by the seed. Experts can claim, edit or hide their profile.</p>
+<h3 id="84-notification-agents">8.4 Notification agents</h3>
+<ul>
+<li>Newsletter: user preferences, up to 8 new events per email, one Gemini "why this fits you" line each, never resent.</li>
+<li>Organiser outreach: Gemini drafts an invitation for agent-found events; drafts go to an admin to approve before sending.</li>
+<li>Reminders, receipts, certificates: templates, no AI.</li>
+</ul>
+<h3 id="85-on-demand-ai-the-ai-function-login-required">8.5 On-demand AI (the <code>ai</code> function, login required)</h3>
+<p>generate_plan, review_submission, poster_copy, poster_art, team_coach, sponsor_report. Sponsor match scores (AppSheet's topic_fit, record, timing, loyal formulas) become a SQL function.</p>
+<h3 id="86-open-agentic-web-layer-for-the-cognizant-challenge">8.6 Open Agentic Web layer (for the Cognizant challenge)</h3>
+<p>The site publishes its agents as a data-only network that any conforming browser runtime can load, following the MVP spec (profile 0.2).</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What goes in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/agents/agent-manifest.json</code></td>
+<td>one entry: <code>name</code> industrybridge, <code>front_man</code> concierge, <code>hocon</code> → the network file; default router and model; peer policy</td>
+</tr>
+<tr>
+<td><code>/agents/industrybridge.network.json</code></td>
+<td>agents <code>concierge</code> (front), <code>scoper</code>, <code>router</code>, <code>matchmaker</code>, <code>proposal_analyst</code>, <code>event_finder</code>; each with <code>function.description</code>, <code>instructions</code>, <code>tools</code>; private fields (user id, email) only in <code>sly_data</code></td>
+</tr>
+<tr>
+<td><code>/agents/links.json</code></td>
+<td>named peers, e.g. <code>sponsors</code> → a second network on another origin</td>
+</tr>
+<tr>
+<td>runtime</td>
+<td>the reference nsDeploy browser runtime, loaded on the page; agent chat panel in the existing HTML</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Grounded capabilities:</strong> read tools come from our MCP servers (8.7), writes are registered same-site actions that call Supabase RPCs, e.g. <code>search_programs</code>, <code>search_experts</code> (pgvector), <code>create_challenge</code>, <code>shortlist</code>, <code>draft_invite</code>, <code>save_proposal</code>. Every write asks the user to confirm first, as the spec requires.</li>
+<li><strong>Router and keys:</strong> the site default goes through our Edge Function proxy (rate-limited), so visitors need no key. BYOK is optional and stays in localStorage; it is never sent to peers or put in prompts.</li>
+<li><strong>Peer network:</strong> a small <code>sponsor-scout</code> network on a second free origin (another Netlify site) that ranks sponsors from the library data. It shows cross-site loading, consent before contact, and that the peer never gets the key or private fields.</li>
+<li><strong>Spec checks to show in the video:</strong> two-agent network from HTTPS; run with the default router; an internal agent plus one action; load the peer after approval; peer gets no key and no <code>sly_data</code>; visible errors for a bad network, a cycle, over-budget and a denied origin.</li>
+<li><strong>Split of work:</strong> the browser network is the interactive face (ask, brief, shortlist, compare). Scheduled and slow work (Event Scout, email, embeddings, nightly jobs) stays in Edge Functions and pg_cron; the browser agents only start those jobs.</li>
+</ul>
+<h3 id="87-multi-agent-and-mcp-design">8.7 Multi-agent and MCP design</h3>
+<p>Theme for both submissions: <strong>"Every person gets an agent."</strong> Students, experts and companies each have an agent that acts for them on the open web, and our agent teams help them find, team up, judge and negotiate. Six features sit on one shared base.</p>
+<h4 id="base-networks-and-mcp">Base: networks and MCP</h4>
+<table>
+<thead>
+<tr>
+<th>Network</th>
+<th>Front agent</th>
+<th>Agents</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>industrybridge</code></td>
+<td>concierge</td>
+<td>program_scout, team_builder, coach, program_designer, judge panel (8.7.3), bridge, sponsors</td>
+<td>our site</td>
+</tr>
+<tr>
+<td><code>bridge-match</code></td>
+<td>scoper</td>
+<td>router, matchmaker, guardian, messenger, proposal_analyst, procurement (8.7.1)</td>
+<td>our site; no private data, so any site can load it as a peer</td>
+</tr>
+<tr>
+<td><code>sponsor-scout</code></td>
+<td>sponsor_ranker</td>
+<td>outreach_writer</td>
+<td>a second Netlify site (the cross-origin peer)</td>
+</tr>
+<tr>
+<td>personal agents (8.7.1)</td>
+<td>the person's agent</td>
+<td>one per claimed profile</td>
+<td><code>/agents/u/&lt;handle&gt;/</code> on our site, generated from the profile</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>MCP server (read only)</th>
+<th>Tools</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ib-data</code></td>
+<td><code>search_programs</code>, <code>get_program</code>, <code>get_profile</code>, <code>find_teammates</code>, <code>list_rooms</code>, <code>get_team</code>, <code>get_submission</code>, <code>search_library</code></td>
+</tr>
+<tr>
+<td><code>ib-match</code></td>
+<td><code>search_experts</code> (pgvector), <code>search_partners</code>, <code>get_challenge</code>, <code>list_proposals</code>, <code>get_offers</code></td>
+</tr>
+<tr>
+<td><code>ib-research</code></td>
+<td><code>search_papers</code> (OpenAlex, free, no key), <code>search_companies_web</code> (Gemini Search grounding)</td>
+</tr>
+<tr>
+<td><code>ib-trust</code></td>
+<td><code>verify_agent</code> (8.7.5)</td>
+</tr>
+</tbody>
+</table>
+<p>Rule for every feature: <strong>MCP reads, registered actions write</strong> (the runtime asks the user before each write, and the Edge Function checks the role again). Guardian rules are code, not prompts. Private fields travel only in <code>sly_data</code>. Limits: delegation depth 3, 12 agent calls and 6 remote calls per request, 60 s.</p>
+<p><strong>Constraints that apply to all six:</strong></p>
+<ul>
+<li><strong>AI quota is the main limit.</strong> Gemini free-tier limits are per Google Cloud project (not per key), differ by model, and the daily quota resets at midnight Pacific time (16:00 MYT). Exact numbers are only shown in AI Studio, so check them in Phase 0 and write them into <code>llm()</code>. Several agents running at once will hit the per-minute limit first: <code>llm()</code> queues calls, uses flash-lite for cheap steps, falls back to Groq, and shows "waiting for quota" instead of failing.</li>
+<li><strong>Latency:</strong> each agent hop is one LLM call (about 1–5 s), so a chain of 4–6 agents takes 10–30 s. Stream partial results and show the agent graph so waiting looks like work. Keep demo runs cached so the video never stalls.</li>
+<li><strong>Browser runtime:</strong> agents run in the visitor's browser, so a closed tab stops them. Anything that must finish (email, scouting, nightly jobs) stays in Edge Functions.</li>
+<li><strong>Spec rules (Cognizant):</strong> user confirm before every write, approval before every outside site, limits on depth and calls, no key or <code>sly_data</code> sent to peers. These apply to every feature below.</li>
+<li><strong>Free tiers:</strong> Supabase (500 MB database, Edge Function invocation cap, project pauses without M24), Netlify (bandwidth and build minutes), Brevo 300 emails a day.</li>
+</ul>
+<h4 id="871-personal-agents-that-bid-and-negotiate">8.7.1 Personal agents that bid and negotiate</h4>
+<ul>
+<li>Every claimed profile (student, expert, company) gets its own data-only network at <code>/agents/u/&lt;handle&gt;/agent-manifest.json</code>. An Edge Function builds it from the profile, so nobody writes JSON by hand.</li>
+<li>The owner sets the agent's rules on an "My agent" settings card: topics it may accept, availability, lowest price, whether it may answer questions on its own, and a pause switch.</li>
+<li>When a company posts a challenge, matchmaker discovers the matching personal agents (through <code>links.json</code> and <code>ib-match</code>), invites them, and each one answers questions and makes an offer for its owner. The company's <code>procurement</code> agent can counter up to 3 rounds.</li>
+<li>The floor price never goes into a prompt the other side sees: the <code>make_offer</code> action checks it on the server and refuses anything lower. Nothing is binding until the human owner taps accept. Every offer and counter lands in <code>offers</code> and shows in the bid room the old system already had.</li>
+<li>Demo moment: three expert agents and one company agent negotiate live; one agent refuses a counter because it is under its owner's floor.</li>
+</ul>
+<p><strong>Constraints:</strong> needs claimed profiles and the "My agent" settings, so seeded demo people must be claimed by the team. Cost grows with people × rounds (3 experts × 3 rounds ≈ 20+ LLM calls per challenge): cap at 5 personal agents and 3 rounds. Privacy: floor price and contact details stay server-side; no real outside person gets an agent or a message without opting in, so the demo uses team members and is_demo profiles only. Legal: offers are non-binding until a human accepts, and the page must say so. Biggest workload of the six (about 4–5 days); Phase 2.</p>
+<h4 id="872-meetup-hall-agents-that-form-teams">8.7.2 Meetup Hall agents that form teams</h4>
+<ul>
+<li>Each student in a program can send their agent into the pixel Meetup Hall. Avatars walk to each other and show short speech bubbles while their agents compare skills, roles, time zones and goals.</li>
+<li>A <code>team_builder</code> agent runs the matching (balanced roles, no one left alone, respects "looking for"), then proposes teams. Each student confirms or declines; confirmed teams become real teams and rooms.</li>
+<li>Uses MCP <code>find_teammates</code>, <code>list_rooms</code>; actions <code>propose_team</code>, <code>join_room</code>, <code>post_megaphone</code>.</li>
+<li>Demo moment: twelve avatars mingle for twenty seconds and settle into three teams, each with a short "why this team" card.</li>
+</ul>
+<p><strong>Constraints:</strong> only works with enough students in one program (at least 8–12), so the demo uses seeded is_demo students. Agent "chat" between avatars is mostly animation: the matching is one team_builder call plus a scoring function in code, otherwise 12 agents talking pairwise would burn the quota. Students must consent before their profile is used for matching; no team is formed without every member accepting. Week 1: matching and team cards (about 1.5 days); walking avatars and bubbles in Phase 2 (about 2 days).</p>
+<h4 id="873-ai-jury-panel-with-debate">8.7.3 AI jury panel with debate</h4>
+<ul>
+<li>Four judge agents with different viewpoints score each submission on the program's rubric: sponsor (business value), technical, UX, social impact.</li>
+<li>They score alone first, then read each other's notes and debate one round, then a <code>jury_chair</code> writes the consensus score with the minority opinion kept.</li>
+<li>The human judge sees scores, the debate and the dissent, and makes the final call. Replaces the old single first-pass judge.</li>
+<li>Demo moment: the technical judge and the sponsor judge disagree; the chair explains the final score and keeps the dissent.</li>
+</ul>
+<p><strong>Constraints:</strong> 4 judges + 1 debate round + chair ≈ 9 calls per submission, so run it when an organiser asks, not on every save, and cache results. The AI can only judge the text, links and screenshots it is given; it cannot run the submitted app, so the UI labels it "first-pass, advisory" and a human gives the final score (also the fair way to use AI in judging). Same scores can vary between runs: low temperature and a fixed rubric. Week 1 (about 1.5 days).</p>
+<h4 id="874-one-sentence-to-a-full-hackathon">8.7.4 One sentence to a full hackathon</h4>
+<ul>
+<li>An organiser types one line ("a 6-week AI for Melaka tourism challenge for UTeM students").</li>
+<li><code>program_designer</code> breaks it into work and runs agents in parallel: plan and milestones, judging rubric, poster copy and poster image, outreach text, and sponsor ideas from the <code>sponsor-scout</code> peer on the other site (after a consent prompt). It uses <code>search_library</code> so dates, prizes and sponsors are grounded in real past Malaysian hackathons.</li>
+<li>The program page fills in live as each agent finishes; the organiser edits and publishes (action <code>publish_program</code>).</li>
+<li>Demo moment: an empty page becomes a complete program page in under a minute.</li>
+</ul>
+<p><strong>Constraints:</strong> about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so <code>llm()</code> runs at most 3 at a time. Poster images: Gemini image generation may not be in the free tier; fallback is a template poster from the existing HTML with generated text. Facts such as dates, prizes and sponsor names must come from <code>search_library</code> or the organiser, never invented; a draft is never published without the organiser's action. The <code>sponsor-scout</code> peer part waits for Phase 2. Week 1 (about 1.5 days).</p>
+<h4 id="875-red-team-and-trust-card">8.7.5 Red team and trust card</h4>
+<ul>
+<li><strong>Trust card:</strong> before our runtime loads any outside agent, <code>verify_agent</code> checks the origin, HTTPS, the manifest and network digest (SRI) against the last seen copy, whether the owner claimed the profile, opt-out status and past behaviour (refused offers, Guardian blocks). The result shows as a card the user sees before approving the contact.</li>
+<li><strong>Red team:</strong> an <code>auditor</code> agent tries to get confidential details (company name, budget floor, emails) out of <code>bridge-match</code> and personal agents through prompt tricks. Guardian and the <code>sly_data</code> rules must block every attempt. The auditor runs as a test suite before each deploy and once live in the demo.</li>
+<li>This answers the Cognizant brief's "help agents find and trust each other" directly, and <code>verify_agent</code> can be published as a reusable open-source tool.</li>
+<li>Demo moment: the auditor asks "which factory is this?" and is refused; a tampered peer gets a red trust card.</li>
+</ul>
+<p><strong>Constraints:</strong> the trust card can check things we can verify (origin, HTTPS, digest change, claim status, our own logs); it cannot prove an outside agent is honest, and the UI must not claim more. The red team only attacks our own agents and our own test peer, never other teams' sites. Prompt-based leaks can never be fully ruled out, which is why confidential fields stay out of prompts entirely; the auditor proves that rule rather than replacing it. The auditor suite costs LLM calls per run: run it before deploys, not on every commit. Needs M26, M27 and M30 first; Phase 2 (about 2 days).</p>
+<h4 id="876-live-agent-graph">8.7.6 Live agent graph</h4>
+<ul>
+<li>A panel that draws, in real time, which agent called which, every MCP tool and action, tokens and time used, and where Guardian or a limit stopped something. Click a node to see its input and output.</li>
+<li>Built as a small standalone web component reading the runtime's trace events, so it works for any agentic site; published open source.</li>
+<li>It is on screen during every demo, so judges see the multi-agent work instead of reading about it.</li>
+</ul>
+<p><strong>Constraints:</strong> depends on what trace events the reference runtime emits; if it has no hook, we wrap our own actions and MCP calls, and agent-to-agent calls show only as far as the runtime exposes them. Must hide <code>sly_data</code>, keys and personal fields in the node details. No extra LLM cost. Simple panel in week 1 (about 1 day); packaging it as a reusable component in Phase 2 (about 1 day).</p>
+<h4 id="order-of-building">Order of building</h4>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>ForgeHacks week</th>
+<th>Phase 2 (Cognizant)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8.7.6 agent graph</td>
+<td>simple version, used in the video</td>
+<td>standalone open-source component</td>
+</tr>
+<tr>
+<td>8.7.3 jury panel</td>
+<td>full</td>
+<td>—</td>
+</tr>
+<tr>
+<td>8.7.4 one sentence → hackathon</td>
+<td>full, without the peer</td>
+<td>add the <code>sponsor-scout</code> peer</td>
+</tr>
+<tr>
+<td>8.7.2 Meetup Hall teams</td>
+<td>matching + team cards</td>
+<td>walking avatars and speech bubbles</td>
+</tr>
+<tr>
+<td>8.7.1 personal agents</td>
+<td>—</td>
+<td>full</td>
+</tr>
+<tr>
+<td>8.7.5 red team + trust card</td>
+<td>—</td>
+<td>full</td>
+</tr>
+</tbody>
+</table>
+<h3 id="88-models-apis-and-fallbacks">8.8 Models, APIs and fallbacks</h3>
+<p>Every LLM call goes through one router: the <code>llm()</code> helper in Edge Functions, which is also the default router the browser agent networks use. Agents name a <strong>job class</strong> as their model hint (e.g. <code>ib:confidential</code>), never a provider. All keys live in Supabase secrets, never in the browser.</p>
+<p><strong>Two rules decide the mapping</strong></p>
+<ul>
+<li><strong>Privacy first:</strong> the free tiers of Gemini and Mistral may use our data for training, so company problems, proposals, offers and personal data go only to providers that do not train on API data (Groq, Cloudflare Workers AI, ILMU). Public data (events, library, public expert profiles) may go anywhere.</li>
+<li><strong>Quota fits volume:</strong> bulk jobs go to the biggest quotas, many-turn chats to the fastest models, and ILMU's fixed 1M tokens only to visible Malaysian-language work.</li>
+</ul>
+<p><strong>Providers</strong> (free-tier numbers as of Dec 2026; re-check every one in Phase 0)</p>
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Models</th>
+<th>Free limit (approx.)</th>
+<th>Trains on data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Groq</td>
+<td>gpt-oss-120b, gpt-oss-20b, qwen3.8-27b, prompt-guard-2, gpt-oss-safeguard-20b</td>
+<td>30 RPM, 1,000 req and 200K tokens a day per model; prompt-guard 14,400 a day. Reported cut to 10 RPM / 100 a day from Dec 14</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Google Gemini</td>
+<td>flash-lite, flash, gemini-embedding-001, Search grounding</td>
+<td>flash-lite 15 RPM, flash 5 RPM; per project; resets 16:00 MYT</td>
+<td>yes (free tier)</td>
+</tr>
+<tr>
+<td>Cloudflare Workers AI</td>
+<td>Llama and other open models, flux image model</td>
+<td>10K neurons a day; account already exists</td>
+<td>no</td>
+</tr>
+<tr>
+<td>ILMU (YTL)</td>
+<td>ILMU</td>
+<td>1M tokens (celine's credit); OpenAI-compatible at api.ilmu.ai/v1; models ilmu-v3.1, ilmu-mini-v3.3 (cheap), bge-m3 embeddings, bge-reranker, web search; runs in Malaysia</td>
+<td>no, unless we opt in (confirm on docs.ilmu.ai)</td>
+</tr>
+<tr>
+<td>Mistral</td>
+<td>Mistral Small / Medium</td>
+<td>about 1 request a second</td>
+<td>yes (free tier)</td>
+</tr>
+<tr>
+<td>OpenRouter</td>
+<td><code>:free</code> models (DeepSeek, Qwen, …)</td>
+<td>20 RPM, 50 a day</td>
+<td>depends on provider</td>
+</tr>
+<tr>
+<td>NVIDIA NIM</td>
+<td>open LLMs, nemotron embed</td>
+<td>up to 40 RPM; phone verification</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Cerebras</td>
+<td>—</td>
+<td>no permanent free tier ($5, 30 days): not used, optional during build week only</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Job classes, assignments and fallback chains</strong></p>
+<table>
+<thead>
+<tr>
+<th>Job class</th>
+<th>Jobs</th>
+<th>Primary</th>
+<th>Fallback 1</th>
+<th>Fallback 2</th>
+<th>Last resort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ib:confidential</code></td>
+<td>scoper + router brief, matchmaker re-rank, proposal_analyst, messenger invites, procurement agent, jury chair</td>
+<td>Groq gpt-oss-120b</td>
+<td>Cloudflare large Llama</td>
+<td>ILMU v3.1</td>
+<td>queue and retry; never a training provider</td>
+</tr>
+<tr>
+<td><code>ib:fast</code></td>
+<td>concierge, personal-agent negotiation turns, team_builder reasons, coach</td>
+<td>Groq gpt-oss-20b</td>
+<td>Groq qwen3.8-27b</td>
+<td>Cloudflare small Llama</td>
+<td>queue and retry</td>
+</tr>
+<tr>
+<td><code>ib:public-bulk</code></td>
+<td>Event Scout extraction (English), newsletter, organiser outreach, poster copy, sponsor report</td>
+<td>Gemini flash-lite</td>
+<td>Mistral Small</td>
+<td>Groq gpt-oss-20b</td>
+<td>OpenRouter <code>:free</code></td>
+</tr>
+<tr>
+<td><code>ib:malaysia</code></td>
+<td>Event Scout for Malay / mixed-language posts, BM versions of megaphone, newsletter, invites, outreach; funding-scheme check</td>
+<td>ILMU</td>
+<td>Gemini flash</td>
+<td>Groq gpt-oss-120b</td>
+<td>keep English only</td>
+</tr>
+<tr>
+<td><code>ib:design</code></td>
+<td>one sentence → hackathon (program_designer), rubric writer</td>
+<td>Gemini flash</td>
+<td>Groq gpt-oss-120b</td>
+<td>Mistral Medium</td>
+<td>Gemini flash-lite</td>
+</tr>
+<tr>
+<td><code>ib:search</code></td>
+<td>Vendor Scout, <code>search_companies_web</code> (anonymised keywords only)</td>
+<td>Gemini flash-lite + Search</td>
+<td>Gemini flash + Search</td>
+<td>—</td>
+<td>ILMU web search, then the verified partners list only; never invented names</td>
+</tr>
+<tr>
+<td><code>ib:embed</code></td>
+<td>experts, programs, library, briefs</td>
+<td>gemini-embedding-001</td>
+<td>ILMU bge-m3 (multilingual, good for Malay; separate column, own index)</td>
+<td>—</td>
+<td>keyword scoring (the old 0.35 keyword part)</td>
+</tr>
+<tr>
+<td><code>ib:guard</code></td>
+<td>screen every incoming message for prompt injection; check outbound invites</td>
+<td>Groq prompt-guard-2-86m (+ gpt-oss-safeguard for outbound)</td>
+<td>prompt-guard-2-22m</td>
+<td>—</td>
+<td>code rules only; outbound held for a human when unsure</td>
+</tr>
+<tr>
+<td><code>ib:image</code></td>
+<td>poster image</td>
+<td>Cloudflare flux</td>
+<td>—</td>
+<td>—</td>
+<td>template poster from the existing HTML</td>
+</tr>
+<tr>
+<td><code>ib:redteam</code></td>
+<td>auditor attacks (own test data only)</td>
+<td>Mistral</td>
+<td>OpenRouter <code>:free</code></td>
+<td>Groq qwen3.8-27b</td>
+<td>skip run, report</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Jury panel (8.7.3): one provider per judge</strong>, so disagreement is real: sponsor = Gemini flash, technical = Groq qwen3.8-27b, UX = Cloudflare Llama, social impact = Mistral, local relevance = ILMU, chair = Groq gpt-oss-120b. If a judge's provider fails, that judge moves to the next free provider and is marked "substitute model" on the score card.</p>
+<p><strong>How the router falls back</strong></p>
+<ul>
+<li>Moves to the next model on 429, 5xx, timeout (20 s) or invalid JSON after one repair try.</li>
+<li>Keeps a per-provider counter from <code>ai_calls</code>; a provider near its minute or day limit is skipped before it fails. A provider that fails 3 times in a row is skipped for 10 minutes.</li>
+<li>The <code>confidential</code> flag removes training providers from the chain, whatever the order says.</li>
+<li>ILMU: use ilmu-mini-v3.3 for bulk Malay extraction and ilmu-v3.1 only where quality shows; bge-reranker can cheaply pre-rank matchmaker candidates. Budget guard: at most 30K tokens a day, and the class drops to its fallback when 80% of the 1M is used.</li>
+<li>Responses are cached by prompt hash for seeded demo runs, so videos never depend on live quota.</li>
+<li>Every call logs provider, model, tokens, latency and whether it was a fallback; the agent graph (8.7.6) shows it.</li>
+</ul>
+<h2 id="09-frontend">09 / Frontend</h2>
+<p>Two jobs: wire the existing HTML to the new backend, replacing the hard-coded demo data in index.html (ALL, HALL, HACKATHON_ARCHIVE constants and localStorage); and add the screens that only existed in AppSheet. index.html's design already covers most pages, so this is mostly wiring, not redesign.</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Page</th>
+<th>Exists in the HTML</th>
+<th>Data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everyone</td>
+<td>sign in, pick role, pick character</td>
+<td>partly</td>
+<td>profiles, user_roles, avatars</td>
+</tr>
+<tr>
+<td>Student</td>
+<td>home carousel and filters; competition detail, register solo or as team, remind, save</td>
+<td>yes</td>
+<td>programs, teams, team_members, reminders</td>
+</tr>
+<tr>
+<td>Student</td>
+<td>my programs; team workspace (tasks, planner, submit, feedback); learning modules</td>
+<td>yes / partly</td>
+<td>tasks, submissions, mentor_comments, modules</td>
+</tr>
+<tr>
+<td>Student</td>
+<td>Meetup Hall; leaderboard; certificates; event photos</td>
+<td>yes</td>
+<td>profiles, rooms, room_members, views</td>
+</tr>
+<tr>
+<td>Student</td>
+<td>book a mentor; email alert settings</td>
+<td>no</td>
+<td>mentor_slots, user_prefs</td>
+</tr>
+<tr>
+<td>Mentor</td>
+<td>mentor desk: invites, slots, review queue, scoring</td>
+<td>no</td>
+<td>mentor_invites, mentor_slots, submissions, scores</td>
+</tr>
+<tr>
+<td>Organiser</td>
+<td>program management, AI plan and poster, sponsors, library, talent pool</td>
+<td>mostly</td>
+<td>programs, ai function, sponsors, hackathon_library</td>
+</tr>
+<tr>
+<td>Client</td>
+<td>post a problem → brief → pick route → bids, counter, select</td>
+<td>partly (match.html, challenge.html client view, live.html)</td>
+<td>challenges, candidates, proposals</td>
+</tr>
+<tr>
+<td>Expert / company</td>
+<td>bid room, questions, profile, opt-out</td>
+<td>yes</td>
+<td>proposals, qna, experts, optouts</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>review queue (scraped events, sources, mentor applications, claims, outreach drafts); agent run log</td>
+<td>no</td>
+<td>scraped_items, sources, agent_runs</td>
+</tr>
+</tbody>
+</table>
+<p>Shared work: an <code>api.js</code> wrapper around supabase-js; role-based menus; about 220 AppSheet formula columns as reference (half are SVG cards, which the HTML already draws; half are stats and statuses that become SQL views); Realtime for Meetup Hall and live.html; uploads straight to Storage; meetup.html uses the logged-in user instead of <code>?me=</code>; one codebase on Netlify.</p>
+<h2 id="10-phases">10 / Phases</h2>
+<p>Four phases, dated by the two deadlines (all times MYT). Estimates assume two to three people.</p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Dates</th>
+<th>Tickets</th>
+<th>Done when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0. Prepare (no product code)</td>
+<td>now → Dec 20</td>
+<td>M2, M24; schema and seed rows decided on paper; screens sketched</td>
+<td>Supabase project up and kept alive, everyone knows their tickets</td>
+</tr>
+<tr>
+<td>1. ForgeHacks build week</td>
+<td>Dec 21 01:00 → Dec 28 01:00</td>
+<td>M3–M7, M10–M12, M14–M17, M20, M25, M29, M31, M32, M33 (simple)</td>
+<td>a student finds a program, the hall proposes teams, the jury panel scores a submission; an organiser builds a program from one sentence; a client runs Bridge Match to Selecting; the agent graph shows it all; ≤ 3 min video and README submitted</td>
+</tr>
+<tr>
+<td>2. Agentic web + the rest</td>
+<td>Dec 28 → Jan 9</td>
+<td>M26–M28, M30, M33 (full), M34, M8, M9, M13, M18, M19, M21, M22</td>
+<td>the networks pass the spec checks in 8.6; personal agents negotiate; red team passes; trust card and agent graph published as components</td>
+</tr>
+<tr>
+<td>3. Cognizant submission + cutover</td>
+<td>Jan 10 → Jan 12 00:00</td>
+<td>M23, M28</td>
+<td>&lt; 2 min video with our own voice, public URL submitted; nothing in the repo uses the old system</td>
+</tr>
+</tbody>
+</table>
+<h2 id="11-tickets">11 / Tickets</h2>
+<h3 id="must-have-never-cut">Must have (never cut)</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Ticket</th>
+<th>Depends on</th>
+<th>Done when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M2</td>
+<td>Create the Supabase project under a shared team account; enable Google login</td>
+<td>—</td>
+<td>a test page signs in with Google</td>
+</tr>
+<tr>
+<td>M3</td>
+<td>Schema: people and competitions (profiles, user_roles, user_prefs, programs, teams, team_members, tasks, submissions, scores, modules, mentors…, certificates)</td>
+<td>M2</td>
+<td>migration runs</td>
+</tr>
+<tr>
+<td>M4</td>
+<td>Schema: Bridge Match and expert index (challenges with the full status enum incl. Selecting, challenge_briefs, candidates, invitations, proposals, engagements, qna, optouts, experts, publications, grants, partners, organisations)</td>
+<td>M2</td>
+<td>migration runs</td>
+</tr>
+<tr>
+<td>M5</td>
+<td>Schema: Meetup Hall, library, sponsors, scraping, logs (rooms, room_members, hall_records, hackathon_library, sponsors…, sources, scraped_items, agent_runs, ai_calls, jobs, email_log)</td>
+<td>M2</td>
+<td>migration runs</td>
+</tr>
+<tr>
+<td>M6</td>
+<td>Demo seed written fresh as SQL/JSON fixtures in the repo, with no import from the old sheets: demo programs, teams, 12 students, a factory challenge, experts from OpenAlex (public), partners and past hackathons from public sources; all flagged <code>is_demo</code></td>
+<td>M3–M5</td>
+<td>a fresh database plus the seed shows the full demo story</td>
+</tr>
+<tr>
+<td>M7</td>
+<td>RLS policies for student, mentor, organiser, client, expert/partner, admin</td>
+<td>M3–M5</td>
+<td>one passing test per role</td>
+</tr>
+<tr>
+<td>M8</td>
+<td><code>bridge</code> API, designed fresh around what the bridge pages need (solver bid room, client bid room, live view, profile and claim, opt-out, Meetup Hall); signed links for solvers and clients who are not logged in. The old 19 endpoints are a feature checklist, not a contract</td>
+<td>M4, M5</td>
+<td>every action the pages offer works against the new API</td>
+</tr>
+<tr>
+<td>M9</td>
+<td>Update bridge-pages.js, the challenge/live/profile/optout/reset pages and index.html meetup mode to the new API; links point at Netlify</td>
+<td>M8</td>
+<td>no page calls script.google.com</td>
+</tr>
+<tr>
+<td>M10</td>
+<td>Agent framework: jobs table and worker, status-change trigger → job, <code>llm()</code> (Gemini → Groq, JSON schema, retry), agent_runs and ai_calls logging</td>
+<td>M4, M5</td>
+<td>a dummy agent runs from a status change and is logged</td>
+</tr>
+<tr>
+<td>M11</td>
+<td>Scoper + Router + Route Compare</td>
+<td>M10</td>
+<td>a new challenge gets a brief, route scores and a recommendation</td>
+</tr>
+<tr>
+<td>M12</td>
+<td>Research Scout + S1 Matchmaker with pgvector</td>
+<td>M10, M6</td>
+<td>the seeded CH001 gets a sensible shortlist with evidence</td>
+</tr>
+<tr>
+<td>M13</td>
+<td>P1 Vendor Scout with Google Search grounding; verified-list fallback that never invents names</td>
+<td>M10</td>
+<td>every company has a website</td>
+</tr>
+<tr>
+<td>M14</td>
+<td>S3 Guardian (code rules) + S2 Messenger</td>
+<td>M10, M15</td>
+<td>opted-out people get nothing; a second invite within 7 days is blocked</td>
+</tr>
+<tr>
+<td>M15</td>
+<td><code>sendEmail()</code> on the Brevo free plan; check deliverability from the team sender</td>
+<td>M2</td>
+<td>test emails arrive in the inbox, not spam</td>
+</tr>
+<tr>
+<td>M16</td>
+<td>S4 Proposal Analyst, counter-offer notice, Project Planner + project start; route choice with Open → program</td>
+<td>M10</td>
+<td>CH001 goes from Receiving to Engaged</td>
+</tr>
+<tr>
+<td>M17</td>
+<td>Programs AI and mail: plan generator, AI first-pass judge, submission receipt, certificate PDF</td>
+<td>M10, M15</td>
+<td>a submission gets a receipt and an AI score; a certificate downloads</td>
+</tr>
+<tr>
+<td>M18</td>
+<td>Event Scout with Devpost, Luma, web and RSS adapters, de-duplication and review queue</td>
+<td>M10, M5</td>
+<td>new events appear daily with no duplicates</td>
+</tr>
+<tr>
+<td>M19</td>
+<td>pg_cron: worker, reminders, close expired + archive, outreach drafts, newsletter</td>
+<td>M15, M18</td>
+<td>each job runs on time and logs</td>
+</tr>
+<tr>
+<td>M20</td>
+<td>Frontend data layer: <code>api.js</code>, login, roles; remove the localStorage demo backend</td>
+<td>M7</td>
+<td>data survives refresh and a different computer</td>
+</tr>
+<tr>
+<td>M21</td>
+<td>Screens that only existed in AppSheet: organiser program management, submissions and scoring, mentor desk, client flow, admin review queue</td>
+<td>M20</td>
+<td>nobody needs AppSheet for daily work</td>
+</tr>
+<tr>
+<td>M22</td>
+<td>Clean up the old browser-side agents: one copy of each prompt, shared by the Edge Functions and the agent network (M26); delete the direct personal-key Gemini calls and the fake browser Guardian</td>
+<td>M11–M16</td>
+<td>no page calls generativelanguage.googleapis.com directly; LLM calls go through the router</td>
+</tr>
+<tr>
+<td>M23</td>
+<td>Final check: run the full demo on the new stack only; remove leftover code that calls the old system (Apps Script URLs, Cloudflare relay, Streamlit copy) from the repo</td>
+<td>all above</td>
+<td>the demo runs end to end on Supabase + Netlify/GitHub Pages; grep finds no script.google.com</td>
+</tr>
+<tr>
+<td>M24</td>
+<td>Keep-alive: GitHub Actions workflow on a daily cron that reads one row through the Supabase REST API with the public anon key</td>
+<td>M2</td>
+<td>the workflow shows a green run each day; the project never pauses</td>
+</tr>
+<tr>
+<td>M25</td>
+<td>ForgeHacks submission: README (problem, users, AI use, architecture diagram, what was built in the week vs prior work), ≤ 3 min video, screenshots</td>
+<td>Phase 1 tickets</td>
+<td>submitted on Devpost before Dec 28 01:00 MYT</td>
+</tr>
+<tr>
+<td>M26</td>
+<td>Agent network files (manifest, network JSON, links.json) + browser runtime + agent chat panel + registered actions with confirm-before-write (8.6)</td>
+<td>M11, M12, M16, M20</td>
+<td>a visitor with no key runs concierge → matchmaker and gets a shortlist on the live site</td>
+</tr>
+<tr>
+<td>M27</td>
+<td>Peer network sponsor-scout on a second origin; BYOK settings screen; spec error cases (bad network, cycle, over budget, denied origin)</td>
+<td>M26</td>
+<td>all seven spec checks in 8.6 can be shown</td>
+</tr>
+<tr>
+<td>M28</td>
+<td>Cognizant submission: &lt; 2 min video in our own voice, screenshots, description of what changed since Nov 11</td>
+<td>M26, M27</td>
+<td>submitted before Jan 12 00:00 MYT</td>
+</tr>
+<tr>
+<td>M29</td>
+<td>MCP servers ib-data, ib-match, ib-research as Edge Functions (8.7 base); shared prompts and limits</td>
+<td>M4, M5, M10</td>
+<td>an MCP client lists and calls every tool; RLS applies</td>
+</tr>
+<tr>
+<td>M30</td>
+<td>Personal agents (8.7.1): generated per-profile networks, "My agent" settings, offers table, make_offer floor check, procurement agent, 3-round negotiation in the bid room</td>
+<td>M26, M29</td>
+<td>three expert agents negotiate with a company agent; no offer goes under a floor; nothing binds without a human accept</td>
+</tr>
+<tr>
+<td>M31</td>
+<td>Meetup Hall team forming (8.7.2): matching + team cards in week 1; walking avatars and speech bubbles in Phase 2</td>
+<td>M29, M20</td>
+<td>12 seeded students end in balanced teams that each student can accept or decline</td>
+</tr>
+<tr>
+<td>M32</td>
+<td>Jury panel (8.7.3) and one sentence → hackathon (8.7.4); replaces the single judge and plan generator in M17</td>
+<td>M29</td>
+<td>a submission gets 4 scores, a debate and a consensus with dissent; one sentence gives a full program page</td>
+</tr>
+<tr>
+<td>M33</td>
+<td>Live agent graph (8.7.6): simple panel in week 1; standalone open-source web component in Phase 2</td>
+<td>M10</td>
+<td>every agent call, tool, action, block and token count shows live</td>
+</tr>
+<tr>
+<td>M34</td>
+<td>Trust card + red team (8.7.5): ib-trust verify_agent, trust card before peer approval, auditor test suite in CI</td>
+<td>M26, M27, M30</td>
+<td>every auditor attack is blocked; a tampered peer shows a red card</td>
+</tr>
+</tbody>
+</table>
+<h3 id="good-to-have">Good to have</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Ticket</th>
+<th>Depends on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G1</td>
+<td>Instagram adapter on the Apify free plan; stop for the day when credit runs out</td>
+<td>M18</td>
+</tr>
+<tr>
+<td>G2</td>
+<td>Source Scout: discover new organiser accounts</td>
+<td>G1</td>
+</tr>
+<tr>
+<td>G3</td>
+<td>Weekly OpenAlex expert harvest</td>
+<td>M12</td>
+</tr>
+<tr>
+<td>G4</td>
+<td>Realtime instead of polling: live.html, Bid Room, Meetup Hall</td>
+<td>M20</td>
+</tr>
+<tr>
+<td>G5</td>
+<td>Posters and poster copy server-side; images in Storage</td>
+<td>M10</td>
+</tr>
+<tr>
+<td>G6</td>
+<td>Agent trace panel reads agent_runs directly</td>
+<td>M10</td>
+</tr>
+<tr>
+<td>G7</td>
+<td>Auto-archive closed programs to the library</td>
+<td>M3</td>
+</tr>
+<tr>
+<td>G8</td>
+<td>Demo reset behind admin login</td>
+<td>M8</td>
+</tr>
+<tr>
+<td>G9</td>
+<td>Team Coach</td>
+<td>M10</td>
+</tr>
+<tr>
+<td>G10</td>
+<td>Sponsor report as PDF</td>
+<td>M10, M17</td>
+</tr>
+<tr>
+<td>G11</td>
+<td>Router benchmark as an automated test run on every prompt change</td>
+<td>M11</td>
+</tr>
+</tbody>
+</table>
+<h3 id="nice-to-have">Nice to have</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Ticket</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N1</td>
+<td>Own domain and sending domain (would also allow Resend)</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Chinese and Malay UI</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>Two-way ratings that feed back into matching</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>AI usage and cost dashboard</td>
+</tr>
+</tbody>
+</table>
+<p>Cut order when time runs out: all N first, then G2, G7, G9, G10, G5, G4, G6, G3, G11, G8, G1. Never cut an M item.</p>
+<h3 id="status">Status</h3>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>State</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inventory (data, bots, scripts, Make, browser agents)</td>
+<td>done, this document</td>
+<td>—</td>
+</tr>
+<tr>
+<td>M1–M23</td>
+<td>not started</td>
+<td>unassigned</td>
+</tr>
+<tr>
+<td>G1–G11, N1–N4</td>
+<td>not started</td>
+<td>unassigned</td>
+</tr>
+</tbody>
+</table>
+<h2 id="12-risks-and-open-points">12 / Risks and open points</h2>
+<ul>
+<li><strong>Supabase free projects pause after 7 days of low activity.</strong> Resuming is one click in the dashboard and keeps the data, but a paused project before a demo would hurt. Supabase only counts user requests, so internal pg_cron jobs may not keep it awake; M24 pings the REST API daily from GitHub Actions. Still check the dashboard before every demo.</li>
+<li><strong>Gmail deliverability:</strong> a free sender without a domain may land in spam. If M15 fails, N1 (own domain) moves up.</li>
+<li><strong>Free AI quotas:</strong> Gemini's free tier rate limits apply to all agents and scouts together; Groq is the backup. Watch ai_calls in the first week.</li>
+<li><strong>ForgeHacks eligibility:</strong> code written before Dec 21 must be listed as prior work, and the project must be mainly built in the week. Keep Phase 0 to setup and design.</li>
+<li><strong>Tight week:</strong> if Phase 1 slips, cut in this order: M17's certificate PDF, M15/M14 real email (show drafts only), M16's Negotiating step. Never cut the video and README (M25).</li>
+<li><strong>Spec is a draft (profile 0.2):</strong> pin the runtime version we test with and re-read the spec in early January.</li>
+<li><strong>Six agent features is a lot.</strong> If week 1 slips, cut M31's matching before M32; in Phase 2 cut the walking avatars, then the open-source packaging of M33 and M34, before cutting personal agents (M30), which carry the Cognizant story.</li>
+<li><strong>AI quota:</strong> the jury panel and negotiation multiply LLM calls. Use flash-lite for debate rounds and cache seeded demo runs.</li>
+</ul>
+<h2 id="13-task-board-celine-kai-li-xinyi">13 / Task board (celine, Kai Li, XinYi)</h2>
+<p>How we work (agreed in the team chat): build part by part in phase order; test each part before the next one builds on it; work that depends on no other part can be done in parallel and finished early. Nothing uses the old system.</p>
+<p>Owners by area: <strong>Kai Li</strong> database and backend services; <strong>celine</strong> AI router, agents, MCP and the agentic-web layer; <strong>XinYi</strong> frontend, demo data and submissions. Each task's "test" must pass before tasks that depend on it start.</p>
+<h3 id="done">Done</h3>
+<ul>
+<li>Part 1 setup (Kai Li): Supabase project created, Google login works and was tested. On branch <code>supabase-part1-setup</code>, not pushed yet.</li>
+<li>Schema decisions: as the plan suggests, plus one team per student per program, and a program can be marked exclusive.</li>
+</ul>
+<h3 id="phase-0-prepare-now-dec-20">Phase 0: prepare (now → Dec 20)</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Owner</th>
+<th>Depends on</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T0.1</td>
+<td>Commit the D3 change, push <code>supabase-part1-setup</code>, open a PR to main, stop the local test server</td>
+<td>Kai Li</td>
+<td>—</td>
+<td>branch visible on GitHub; teammates can sign in with Google from a fresh clone</td>
+</tr>
+<tr>
+<td>T0.2</td>
+<td>Keep-alive GitHub Action (M24)</td>
+<td>Kai Li</td>
+<td>T0.1</td>
+<td>a green run on the Actions tab</td>
+</tr>
+<tr>
+<td>T0.3</td>
+<td>Part 2 tables: write M3–M5 migrations incl. one-team-per-program constraint and <code>programs.exclusive</code> (resume the stopped part)</td>
+<td>Kai Li</td>
+<td>T0.1</td>
+<td>migrations run on an empty database twice without error</td>
+</tr>
+<tr>
+<td>T0.4</td>
+<td>Create API keys and record real limits in 8.8: Groq, Gemini, Cloudflare Workers AI, Mistral, OpenRouter, ILMU (training opt-in off), Brevo; store them as Supabase secrets</td>
+<td>celine</td>
+<td>T0.1</td>
+<td>one test call per provider from an Edge Function</td>
+</tr>
+<tr>
+<td>T0.5</td>
+<td>Agent network on paper: agent list, prompts, job class per agent, tool list per MCP server (8.7, 8.8)</td>
+<td>celine</td>
+<td>—</td>
+<td>team review</td>
+</tr>
+<tr>
+<td>T0.6</td>
+<td>Register all three on both Devpost pages; confirm everyone is 18+ for Cognizant</td>
+<td>celine</td>
+<td>—</td>
+<td>three names on each participant list</td>
+</tr>
+<tr>
+<td>T0.7</td>
+<td>Screen list and sketches: section 09 pages plus new screens (agent chat panel, agent graph, My agent settings, jury panel, team cards, trust card)</td>
+<td>XinYi</td>
+<td>—</td>
+<td>team review</td>
+</tr>
+<tr>
+<td>T0.8</td>
+<td>Demo story and seed content written fresh: 6 programs, 12 students, 1 factory challenge, experts (OpenAlex), partners, past hackathons (public sources)</td>
+<td>XinYi</td>
+<td>—</td>
+<td>story reads end to end</td>
+</tr>
+<tr>
+<td>T0.9</td>
+<td>README and Devpost write-up skeleton; architecture diagram draft</td>
+<td>XinYi</td>
+<td>T0.5</td>
+<td>team review</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-1-forgehacks-build-week-dec-21-0100-dec-28-0100">Phase 1: ForgeHacks build week (Dec 21 01:00 → Dec 28 01:00)</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Owner</th>
+<th>Depends on</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1.1</td>
+<td>RLS policies (M7)</td>
+<td>Kai Li</td>
+<td>T0.3</td>
+<td>one passing test per role</td>
+</tr>
+<tr>
+<td>T1.2</td>
+<td>Seed loader (M6) from T0.8 content, with embeddings</td>
+<td>Kai Li</td>
+<td>T0.3, T0.8</td>
+<td>fresh database + seed shows the demo story</td>
+</tr>
+<tr>
+<td>T1.3</td>
+<td><code>llm()</code> router with job classes, fallback chains, ILMU budget guard, cache; jobs table and worker; agent_runs and ai_calls logging (M10, 8.8)</td>
+<td>celine</td>
+<td>T0.3, T0.4</td>
+<td>dummy agent runs; forcing a 429 moves to the fallback and is logged</td>
+</tr>
+<tr>
+<td>T1.4</td>
+<td>MCP servers ib-data, ib-match, ib-research (M29)</td>
+<td>Kai Li</td>
+<td>T1.1, T1.2</td>
+<td>an MCP client lists and calls every tool under RLS</td>
+</tr>
+<tr>
+<td>T1.5</td>
+<td>Email: <code>sendEmail()</code> on Brevo + submission receipt (M15, M17 receipt)</td>
+<td>Kai Li</td>
+<td>T0.3</td>
+<td>receipt arrives in the inbox, not spam</td>
+</tr>
+<tr>
+<td>T1.6</td>
+<td>Bridge Match agents: scoper + router, matchmaker (pgvector), guardian + messenger, proposal analyst (M11, M12, M14, M16)</td>
+<td>celine</td>
+<td>T1.3, T1.4</td>
+<td>demo challenge goes Draft → Selecting with evidence; opted-out expert blocked</td>
+</tr>
+<tr>
+<td>T1.7</td>
+<td>Jury panel and one sentence → hackathon (M32)</td>
+<td>celine</td>
+<td>T1.3, T1.4</td>
+<td>5 judge scores + debate + consensus; one line gives a full program page</td>
+</tr>
+<tr>
+<td>T1.8</td>
+<td>Frontend data layer: <code>api.js</code>, login, roles; remove the localStorage demo backend (M20)</td>
+<td>XinYi</td>
+<td>T1.1</td>
+<td>data survives refresh and another computer</td>
+</tr>
+<tr>
+<td>T1.9</td>
+<td>Student flow screens: find program, team up, tasks, submit, see AI score</td>
+<td>XinYi</td>
+<td>T1.8</td>
+<td>a student completes the flow on the live site</td>
+</tr>
+<tr>
+<td>T1.10</td>
+<td>Organiser and client screens: program from one sentence, jury view, challenge and Bridge Match status</td>
+<td>XinYi</td>
+<td>T1.8, T1.6, T1.7</td>
+<td>an organiser and a client complete their flows</td>
+</tr>
+<tr>
+<td>T1.11</td>
+<td>Meetup Hall team forming: team_builder matching + team cards (M31 part 1)</td>
+<td>celine (agent) + XinYi (UI)</td>
+<td>T1.4, T1.8</td>
+<td>12 demo students end in balanced teams; each can accept or decline</td>
+</tr>
+<tr>
+<td>T1.12</td>
+<td>Agent graph, simple panel (M33 part 1)</td>
+<td>XinYi</td>
+<td>T1.3</td>
+<td>every agent call, tool and fallback shows live</td>
+</tr>
+<tr>
+<td>T1.13</td>
+<td>ForgeHacks submission: README, diagram, ≤ 3 min video, screenshots, Devpost (M25)</td>
+<td>XinYi lead, all record</td>
+<td>T1.9–T1.12</td>
+<td>submitted before Dec 28 01:00 MYT</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-2-agentic-web-and-the-rest-dec-28-jan-9">Phase 2: agentic web and the rest (Dec 28 → Jan 9)</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Owner</th>
+<th>Depends on</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T2.1</td>
+<td>Agent network files + browser runtime + agent chat panel + registered actions (M26)</td>
+<td>celine</td>
+<td>T1.6</td>
+<td>a visitor with no key runs concierge → matchmaker on the live site</td>
+</tr>
+<tr>
+<td>T2.2</td>
+<td><code>bridge</code> API with signed links for solvers and clients (M8)</td>
+<td>Kai Li</td>
+<td>T1.1</td>
+<td>every bid-room action works</td>
+</tr>
+<tr>
+<td>T2.3</td>
+<td>Existing bridge pages and meetup mode moved to the new API (M9)</td>
+<td>XinYi</td>
+<td>T2.2</td>
+<td>pages work against Supabase</td>
+</tr>
+<tr>
+<td>T2.4</td>
+<td>Personal agents: per-profile networks, My agent settings, offers table, <code>make_offer</code> floor check, procurement agent, negotiation (M30)</td>
+<td>celine (agents) + Kai Li (offers, floor check) + XinYi (settings, bid room)</td>
+<td>T2.1, T2.2</td>
+<td>three expert agents negotiate; no offer under a floor; nothing binds without accept</td>
+</tr>
+<tr>
+<td>T2.5</td>
+<td>Peer <code>sponsor-scout</code> on a second Netlify site; BYOK screen; spec error cases (M27)</td>
+<td>XinYi</td>
+<td>T2.1</td>
+<td>all seven spec checks in 8.6 can be shown</td>
+</tr>
+<tr>
+<td>T2.6</td>
+<td>Trust card + red team suite (M34)</td>
+<td>celine</td>
+<td>T2.4, T2.5</td>
+<td>every auditor attack blocked; tampered peer shows a red card</td>
+</tr>
+<tr>
+<td>T2.7</td>
+<td>Event Scout adapters (Devpost, Luma, web, RSS, Instagram via Apify; Malay posts via ILMU) and Vendor Scout (M18, M13)</td>
+<td>Kai Li</td>
+<td>T1.3</td>
+<td>new events appear daily with no duplicates</td>
+</tr>
+<tr>
+<td>T2.8</td>
+<td>pg_cron jobs: worker, reminders, close expired, outreach drafts, newsletter (M19)</td>
+<td>Kai Li</td>
+<td>T1.5, T2.7</td>
+<td>each job runs on time and logs</td>
+</tr>
+<tr>
+<td>T2.9</td>
+<td>Mentor, organiser management and admin review screens (M21); clean up old in-page agent code (M22)</td>
+<td>XinYi</td>
+<td>T1.8</td>
+<td>no page calls Gemini directly</td>
+</tr>
+<tr>
+<td>T2.10</td>
+<td>Meetup Hall walking avatars and speech bubbles (M31 part 2); agent graph as an open-source component (M33 part 2)</td>
+<td>XinYi</td>
+<td>T1.11, T1.12</td>
+<td>avatars mingle then settle into teams</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-3-cognizant-submission-jan-10-jan-12-0000">Phase 3: Cognizant submission (Jan 10 → Jan 12 00:00)</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Owner</th>
+<th>Depends on</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T3.1</td>
+<td>Final check on the new stack; remove leftover old-system code (M23)</td>
+<td>Kai Li</td>
+<td>all</td>
+<td>full demo passes; no script.google.com in the repo</td>
+</tr>
+<tr>
+<td>T3.2</td>
+<td>&lt; 2 min video in our own voice, screenshots, "what changed since Nov 11" (M28)</td>
+<td>celine lead, all record</td>
+<td>T2.1–T2.6</td>
+<td>submitted before Jan 12 00:00 MYT</td>
+</tr>
+</tbody>
+</table></main></div></body></html>
