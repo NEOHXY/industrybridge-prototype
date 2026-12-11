@@ -1301,7 +1301,17 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <li>The program page fills in live as each agent finishes; the organiser edits and publishes (action <code>publish_program</code>).</li>
 <li>Demo moment: an empty page becomes a complete program page in under a minute.</li>
 </ul>
-<p><strong>Constraints:</strong> about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so <code>llm()</code> runs at most 3 at a time. Poster images: Cloudflare FLUX.1 schnell is free (about 170 images a day) and draws background art only, because image models misspell text; titles, dates and prizes are overlaid in HTML. Fallbacks: Hugging Face, Pollinations, then the existing HTML template. Facts such as dates, prizes and sponsor names must come from <code>search_library</code> or the organiser, never invented; a draft is never published without the organiser's action. The <code>sponsor-scout</code> peer part waits for Phase 2. Week 1 (about 1.5 days).</p>
+<p><strong>Constraints:</strong> about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so <code>llm()</code> runs at most 3 at a time. Poster images: see the poster pipeline below. Facts such as dates, prizes and sponsor names must come from <code>search_library</code> or the organiser, never invented; a draft is never published without the organiser's action. The <code>sponsor-scout</code> peer part waits for Phase 2. Week 1 (about 1.5 days).</p>
+<p><strong>Poster pipeline (part of 8.7.4): five agents</strong></p>
+<ol>
+<li><strong>art_director</strong> reads the program and the organiser's wishes; outputs a design brief: layout, palette (from sponsor brand colours), style, image prompt, and which words the image model draws (headline and tagline, at most 4–5 English words) versus which go in as HTML (dates, prize, link, sponsor names). Model: <code>ib:design</code>.</li>
+<li><strong>title_artist</strong> draws background and headline together: 3 drafts with FLUX.2 klein 4B; after QA passes, the chosen draft is re-rendered as the final with Leonardo Phoenix 1.0. Chinese headlines use Qwen-Image if a ModelScope account is available, otherwise HTML.</li>
+<li><strong>decorator</strong> adds SVG icons and shapes (Lucide/Tabler, open licence). Sponsor logos are only the uploaded originals, never generated.</li>
+<li><strong>typesetter</strong> sets the small text in HTML: colours and font picked to match the image (Google Fonts, free licence), auto-fit sizes, safe area, contrast backing when needed.</li>
+<li><strong>qa_reviewer</strong> renders the poster to PNG in the browser, then: code checks (contrast WCAG 4.5:1, nothing outside the frame, every fact equals the database); a vision model (<code>ib:public-bulk</code> vision: Gemini flash-lite, fallback Cloudflare Llama vision) reads the drawn words and compares them letter by letter with the brief, and flags stray garbled text, text over the main subject or unsafe content. A failure goes back to the agent at fault (new seed, new backing, new layout); at most 3 tries, then the headline falls back to HTML. The organiser approves the final.</li>
+</ol>
+<p>One set of layers exports to IG square, story and A4 sizes, and the HTML text stays editable.</p>
+<p><strong>Constraints:</strong> Cloudflare's 10K free neurons a day are shared by all Workers AI models: FLUX.2 klein 4B costs about 104 neurons per 1024×1024 image (about 96 a day), Phoenix about 2,300 (about 4 a day), so Phoenix is used only for finals and demo-day finals are reserved. Gemini image models (Nano Banana and newer) and Imagen are "Not available" on the free API tier per Google's pricing page (Dec 2026), so they are not used. Qwen-Image via ModelScope (free, about 2,000 calls a day, best at Chinese and multi-line text) needs Alibaba Cloud real-name verification, usually a China phone number, and is non-commercial only. All quota figures are estimates from published prices; measure them in T0.4.</p>
 <h4 id="875-red-team-and-trust-card">8.7.5 Red team and trust card</h4>
 <ul>
 <li><strong>Trust card:</strong> before our runtime loads any outside agent, <code>verify_agent</code> checks the origin, HTTPS, the manifest and network digest (SRI) against the last seen copy, whether the owner claimed the profile, opt-out status and past behaviour (refused offers, Guardian blocks). The result shows as a card the user sees before approving the contact.</li>
@@ -1391,7 +1401,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 </tr>
 <tr>
 <td>Cloudflare Workers AI</td>
-<td>Llama and other open models, FLUX.1 schnell image model (about 58 neurons per 1024×1024 image at 4 steps, so about 170 free images a day; resets 08:00 MYT)</td>
+<td>Llama and other open models, image models FLUX.2 klein 4B (about 96 free images a day), Leonardo Phoenix 1.0 (best text, about 4 a day), FLUX.1 schnell (about 170 a day); neurons shared by all models, reset 08:00 MYT</td>
 <td>10K neurons a day; account already exists</td>
 <td>no</td>
 </tr>
@@ -1507,10 +1517,10 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <tr>
 <td><code>ib:image</code></td>
 <td>poster image</td>
-<td>Cloudflare FLUX.1 schnell (background art only; all text overlaid in HTML)</td>
+<td>Cloudflare FLUX.2 klein 4B drafts (headline drawn in), Leonardo Phoenix 1.0 for the final</td>
 <td>—</td>
 <td>—</td>
-<td>Hugging Face Inference (FLUX or SDXL, free monthly credit), then Pollinations (no key, rate-limited), then the template poster from the existing HTML</td>
+<td>FLUX.1 schnell (cheapest), Qwen-Image via ModelScope (Chinese), Hugging Face, Pollinations; headline in HTML after 3 failed QA tries</td>
 </tr>
 <tr>
 <td><code>ib:redteam</code></td>
