@@ -10,6 +10,7 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `_shared/agents/framework.ts` | `runWorker()`: claim jobs → run agent → `agent_runs`; retries with backoff (3 attempts); "waiting for quota" requeues without using an attempt |
 | `_shared/agents/registry.ts` | job kind → agent. Only `dummy.echo` for now; #15 / #16 add the real agents |
 | `_shared/agents/jury.ts` | `jury.panel` job (#16): 5 judges score alone, debate once, chair writes consensus + dissent; consensus saved in `scores` (source `ai`, advisory), full record in `ai_jury_reviews`. Organiser starts it with `select request_jury('<submission id>')`. Private submissions (`is_public = false`, the default) never go to Gemini/Mistral |
+| `_shared/agents/program_designer.ts` | `program.design` job (#16): one line → plan, milestones, rubric, poster copy, outreach EN + BM, saved to `ai_plans.draft` part by part; past Malaysian hackathons from `hackathon_library` for grounding; invented amounts/dates flagged in `draft.warnings`. Organiser: `select request_program_design('…')`, then `select create_program_from_plan('<plan id>')` makes a draft program (dates and prize left empty) |
 | `jobs-worker/` | Edge Function pg_cron calls every minute |
 | `llm-ping/` | one test call per provider, both embedding models, and a Brevo key check (the #4 test) |
 | `_shared/agents/embed_experts.ts` | `embed.experts` job (#11): embeds new or changed experts through `llm.embed` (ib:embed: Gemini 768 → ILMU bge-m3 1024 in `embedding_bge`) |
@@ -48,6 +49,6 @@ Try it: `insert into jobs (kind, payload) values ('dummy.echo', '{"text":"hello"
 ## Tests (no keys, no network)
 
 ```sh
-deno test supabase/functions/tests/                 # router + worker, fetch mocked (32 tests)
+deno test supabase/functions/tests/                 # router + worker, fetch mocked (36 tests)
 cd supabase/tests && node llm_router_sql.test.mjs ../migrations   # claim_jobs, ai_calls, ai_cache
 ```
