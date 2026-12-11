@@ -1288,12 +1288,12 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <p><strong>Constraints:</strong> only works with enough students in one program (at least 8–12), so the demo uses seeded is_demo students. Agent "chat" between avatars is mostly animation: the matching is one team_builder call plus a scoring function in code, otherwise 12 agents talking pairwise would burn the quota. Students must consent before their profile is used for matching; no team is formed without every member accepting. Week 1: matching and team cards (about 1.5 days); walking avatars and bubbles in Phase 2 (about 2 days).</p>
 <h4 id="873-ai-jury-panel-with-debate">8.7.3 AI jury panel with debate</h4>
 <ul>
-<li>Four judge agents with different viewpoints score each submission on the program's rubric: sponsor (business value), technical, UX, social impact.</li>
+<li>Five judge agents with different viewpoints score each submission on the program's rubric: sponsor (business value), technical, UX, social impact, local relevance (Malaysia).</li>
 <li>They score alone first, then read each other's notes and debate one round, then a <code>jury_chair</code> writes the consensus score with the minority opinion kept.</li>
 <li>The human judge sees scores, the debate and the dissent, and makes the final call. Replaces the old single first-pass judge.</li>
 <li>Demo moment: the technical judge and the sponsor judge disagree; the chair explains the final score and keeps the dissent.</li>
 </ul>
-<p><strong>Constraints:</strong> 4 judges + 1 debate round + chair ≈ 9 calls per submission, so run it when an organiser asks, not on every save, and cache results. The AI can only judge the text, links and screenshots it is given; it cannot run the submitted app, so the UI labels it "first-pass, advisory" and a human gives the final score (also the fair way to use AI in judging). Same scores can vary between runs: low temperature and a fixed rubric. Week 1 (about 1.5 days).</p>
+<p><strong>Constraints:</strong> 5 judges + 1 debate round + chair ≈ 11 calls per submission, so run it when an organiser asks, not on every save, and cache results. The AI can only judge the text, links and screenshots it is given; it cannot run the submitted app, so the UI labels it "first-pass, advisory" and a human gives the final score (also the fair way to use AI in judging). Same scores can vary between runs: low temperature and a fixed rubric. Week 1 (about 1.5 days).</p>
 <h4 id="874-one-sentence-to-a-full-hackathon">8.7.4 One sentence to a full hackathon</h4>
 <ul>
 <li>An organiser types one line ("a 6-week AI for Melaka tourism challenge for UTeM students").</li>
@@ -1532,7 +1532,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 </tr>
 </tbody>
 </table>
-<p><strong>Jury panel (8.7.3): one provider per judge</strong>, so disagreement is real: sponsor = Gemini flash, technical = Groq qwen3.8-27b, UX = Cloudflare Llama, social impact = Mistral, local relevance = ILMU, chair = Groq gpt-oss-120b. If a judge's provider fails, that judge moves to the next free provider and is marked "substitute model" on the score card.</p>
+<p><strong>Jury panel (8.7.3): one provider per judge</strong>, so disagreement is real: sponsor = Gemini flash, technical = Groq qwen3.8-27b, UX = Cloudflare Llama, social impact = Mistral, local relevance = ILMU, chair = Groq gpt-oss-120b. If a judge's provider fails, that judge moves to the next free provider and is marked "substitute model" on the score card. Gemini and Mistral train on free-tier data, so the sponsor and social-impact judges see only submissions marked public; for any other submission those two judges run on the next non-training provider (Groq, Cloudflare, NVIDIA NIM) and are marked "substitute model".</p>
 <p><strong>How the router falls back</strong></p>
 <ul>
 <li>Moves to the next model on 429, 5xx, timeout (20 s) or invalid JSON after one repair try.</li>
@@ -1851,7 +1851,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <td>M32</td>
 <td>Jury panel (8.7.3) and one sentence → hackathon (8.7.4); replaces the single judge and plan generator in M17</td>
 <td>M29</td>
-<td>a submission gets 4 scores, a debate and a consensus with dissent; one sentence gives a full program page</td>
+<td>a submission gets 5 scores, a debate and a consensus with dissent; one sentence gives a full program page</td>
 </tr>
 <tr>
 <td>M33</td>

@@ -80,7 +80,7 @@ students, researchers and companies through hackathons and industry challenges.
 | `ib:guard` | Groq prompt-guard-2-86m (+ gpt-oss-safeguard outbound) → prompt-guard-2-22m → code rules | no |
 | `ib:image` | Cloudflare FLUX.2 klein 4B drafts → Leonardo Phoenix 1.0 final → FLUX.1 schnell / Qwen-Image / HTML headline | no |
 | `ib:redteam` | Mistral → OpenRouter `:free` → Groq qwen3.8-27b → skip | yes (fake test data only) |
-| `ib:judge-*` | one fixed provider per judge (section 3.7) | see open point 9.2 |
+| `ib:judge-*` | one fixed provider per judge (section 3.7) | Gemini/Mistral judges: public submissions only |
 
 ---
 
@@ -297,6 +297,8 @@ link) come only from the work order.
 ### 3.7 Jury panel (8.7.3): five judges + chair
 
 Started by the `request_jury` action (organiser or human judge), never on every save. Results cached per submission version.
+
+**Privacy rule (decided):** judge_sponsor (Gemini) and judge_impact (Mistral) use providers that train on free-tier data, so they only see submissions marked public. For any other submission, `llm()` gets `confidential: true` and those two judges run on the next non-training provider (Groq, Cloudflare, NVIDIA NIM), marked "substitute model" on the score card.
 
 | Judge | Viewpoint | Provider (8.8) | Substitute if down |
 | --- | --- | --- | --- |
@@ -632,10 +634,15 @@ Every layer emits the same events; the graph and `agent_runs` / `ai_calls` read 
 
 ## 9. Open points for the team
 
-1. **Four or five judges?** 8.7.3 and M32 say four judges; 8.8 and issue #16 say five (adds local relevance on ILMU). This file uses **five**. Fix 8.7.3 and M32 if the team agrees.
-2. **Submissions on training providers.** 8.8 puts judge_sponsor on Gemini and judge_impact on Mistral, whose free tiers train on data, but student submissions are not public. **Proposal:** use them only for submissions marked public (most hackathon entries are published on Devpost anyway) and otherwise move those two judges to Cloudflare / NVIDIA NIM models. Needs celine's decision because it touches the privacy rule.
-3. **procurement in `bridge-match`.** The network is meant to hold no private data, but procurement needs the budget ceiling. This file keeps the ceiling only in `sly_data` and in the `counter_offer` server check, so the network file stays clean. Confirm.
-4. **Missing MCP tool for sponsors.** `sponsor-scout` ranks sponsors from library data, but no tool returns sponsors with score parts. **Proposal:** add `ib-data.search_sponsors` (8.1). Kai Li owns MCP servers (#13).
-5. **`event_finder` (8.6) vs `program_scout` (8.7).** Same job; this file uses `program_scout` and drops `event_finder`. Update 8.6.
-6. **program_designer on `ib:design` (Gemini).** An organiser's unpublished idea goes to a training provider. Probably fine (it becomes public on publish), but say so in the UI.
-7. Prompts are drafts; final wording is tuned during #15, #16, #20 and #26 against the seeded demo (T0.8).
+Decided by celine (Dec 11), now also in PLAN 8.7.3, 8.8 and M32:
+
+- **Five judges** (sponsor, technical, UX, social impact, local relevance).
+- **Gemini and Mistral judges see public submissions only.** For any submission not marked public, judge_sponsor and judge_impact run on the next non-training provider and are marked "substitute model".
+
+Still open:
+
+1. **procurement in `bridge-match`.** The network is meant to hold no private data, but procurement needs the budget ceiling. This file keeps the ceiling only in `sly_data` and in the `counter_offer` server check, so the network file stays clean. Confirm.
+2. **Missing MCP tool for sponsors.** `sponsor-scout` ranks sponsors from library data, but no tool returns sponsors with score parts. **Proposal:** add `ib-data.search_sponsors` (8.1). Kai Li owns MCP servers (#13).
+3. **`event_finder` (8.6) vs `program_scout` (8.7).** Same job; this file uses `program_scout` and drops `event_finder`. Update 8.6.
+4. **program_designer on `ib:design` (Gemini).** An organiser's unpublished idea goes to a training provider. Probably fine (it becomes public on publish), but say so in the UI.
+5. Prompts are drafts; final wording is tuned during #15, #16, #20 and #26 against the seeded demo (T0.8).
