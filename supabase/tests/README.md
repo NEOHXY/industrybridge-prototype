@@ -20,3 +20,12 @@ and checks what each one can read and write.
 ```sh
 node rls.test.mjs ../migrations
 ```
+
+# Seed test (T1.2)
+
+Builds `supabase/seed/seed.sql`, loads it twice into a fresh database (the second run must change nothing),
+then checks each act of the demo story in `seed/README.md`.
+
+```sh
+node seed.test.mjs
+```

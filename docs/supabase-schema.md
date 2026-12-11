@@ -144,6 +144,11 @@ Roles in `user_roles.role`: `student`, `mentor`, `client`, `expert`, `partner`, 
 
 ## 4. Multi-step writes (Postgres RPC, one transaction)
 
+Done: `register_solo(program)` (T1.2): a one-person team the caller leads; runs under RLS; refuses closed programs, a second team in the same program, and overlapping exclusive programs.
+
+Columns added for the T0.8 seed: `programs.venue`, `team_members.position`, `user_prefs.alert_frequency`, `hackathon_library.kind`, `sponsors.code`, `organisations.code`.
+
+
 `register_team`, `register_solo`, `join_room`, `accept_room_member`, `book_slot`, `cancel_slot`, `submit_project`, `issue_certificates`, `archive_program`, `launch_challenge_as_program`, `select_proposal`. Each one replaces an AppSheet composite action.
 
 ## 5. Which part creates and seeds what

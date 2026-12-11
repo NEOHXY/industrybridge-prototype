@@ -101,6 +101,12 @@ await as('s2', async () => {
   check('student', 'another student cannot see that submission', (await count(`select 1 from submissions`)) === 0);
   check('student', 'cannot join a team as someone else', await denied(
     `insert into team_members (team_id, program_id, user_id) values ($1, $2, $3)`, [TEAM, OPEN, P.s1]));
+  check('student', 'can sign up alone with register_solo (under RLS)', !!(await rows(`select public.register_solo($1) t`, [OPEN]))[0].t);
+  check('student', 'register_solo refuses a draft program', await denied(`select public.register_solo($1)`, [DRAFT])
+        || await (async () => { try { await db.query(`select public.register_solo($1)`, [DRAFT]); return false; } catch (e) { return /not taking sign-ups|does not exist/.test(e.message); } })());
+});
+await as('anon', async () => {
+  check('anon', 'cannot call register_solo', await denied(`select public.register_solo($1)`, [OPEN]));
 });
 
 // mentor
