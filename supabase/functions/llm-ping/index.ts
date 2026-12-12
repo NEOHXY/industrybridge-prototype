@@ -1,11 +1,12 @@
 // llm-ping (T0.4 / #4 "done when"): one tiny test call per provider, logged to ai_calls.
 // POST with header x-worker-secret. Body {"all":true} pings every model in M (not one per provider);
+// {"try":[{"provider":"groq","model":"…"}]} pings just those (to test a replacement before it goes in config.ts);
 // {"list":true} also returns each provider's current model ids, to pick replacements for retired ones.
 import { createLlm, LlmError } from "../_shared/llm/router.ts";
 import { SupabaseStore } from "../_shared/llm/store.ts";
-import { EMBED_CHAIN, M, PROVIDERS, type ProviderId } from "../_shared/llm/config.ts";
+import { EMBED_CHAIN, M, type ModelRef, PROVIDERS, type ProviderId } from "../_shared/llm/config.ts";
 
-const TARGETS = [M.groqSmall, M.gemLite, M.cfSmall, M.misSmall, M.orFree, M.ilmuMini];
+const TARGETS = [M.groqSmall, M.gemLite, M.cfSmall, M.orFree, M.ilmuMini];
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get("WORKER_SECRET");
@@ -15,9 +16,10 @@ Deno.serve(async (req) => {
   const llm = createLlm({ store: new SupabaseStore(url, key), env });
   const out: Record<string, unknown>[] = [];
   const why = (e: unknown) => e instanceof LlmError ? e.attempts : String(e);
-  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean };
+  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean; try?: ModelRef[] };
 
-  for (const m of opts.all ? Object.values(M) : TARGETS) {
+  const tryList = (opts.try ?? []).filter((m) => m && m.model && m.provider in PROVIDERS);
+  for (const m of tryList.length ? tryList : opts.all ? Object.values(M) : TARGETS) {
     const t0 = Date.now();
     try {
       const r = await llm({ jobClass: "ib:fast", models: [m], prompt: "Reply with the word pong.", maxTokens: 10, ctx: { agent: "llm_ping" } });

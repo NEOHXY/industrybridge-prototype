@@ -42,28 +42,30 @@ export type JobClass =
 
 /** Model ids, also used by the jury map below. */
 export const M = {
+  // Ids checked against each provider's model list by llm-ping on 2026-12-12 (#4).
   groqBig:   { provider: "groq", model: "openai/gpt-oss-120b" },
   groqSmall: { provider: "groq", model: "openai/gpt-oss-20b" },
-  groqQwen:  { provider: "groq", model: "qwen/qwen3-32b" },          // plan says qwen3.8-27b: confirm in Groq console (#4)
+  groqQwen:  { provider: "groq", model: "qwen/qwen3.8-27b" },
   cfBig:     { provider: "cloudflare", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
-  cfSmall:   { provider: "cloudflare", model: "@cf/meta/llama-3.1-8b-instruct" },
+  cfSmall:   { provider: "cloudflare", model: "@cf/zai-org/glm-4.7-flash" },
+  /** SEA-LION (AI Singapore): Southeast Asian languages incl. Malay; non-training backup for ILMU. */
+  cfSea:     { provider: "cloudflare", model: "@cf/aisingapore/gemma-sea-lion-v4-27b-it" },
   ilmuBig:   { provider: "ilmu", model: "ilmu-v3.1" },
   ilmuMini:  { provider: "ilmu", model: "ilmu-mini-v3.3" },
-  gemLite:   { provider: "gemini", model: "gemini-2.5-flash-lite" },  // confirm current free model names in AI Studio (#4)
-  gemFlash:  { provider: "gemini", model: "gemini-2.5-flash", rpm: 5, rpd: 250 },
-  misSmall:  { provider: "mistral", model: "mistral-small-latest" },
-  misMedium: { provider: "mistral", model: "mistral-medium-latest" },
-  orFree:    { provider: "openrouter", model: "deepseek/deepseek-chat-v3-0324:free" },
+  gemLite:   { provider: "gemini", model: "gemini-3.5-flash-lite" },  // 2.5 models are closed to new users
+  gemFlash:  { provider: "gemini", model: "gemini-3.5-flash", rpm: 5, rpd: 250 },
+  orFree:    { provider: "openrouter", model: "google/gemma-4-31b-it:free" },
+  // Mistral: the account has no free API plan (402), so no chain uses it (celine, 12-12).
 } satisfies Record<string, ModelRef>;
 
 /** Fallback chains, tried in order (8.8 table). */
 export const CHAINS: Record<JobClass, ModelRef[]> = {
   "ib:confidential": [M.groqBig, M.cfBig, M.ilmuBig],
   "ib:fast":         [M.groqSmall, M.groqQwen, M.cfSmall],
-  "ib:public-bulk":  [M.gemLite, M.misSmall, M.groqSmall, M.orFree],
-  "ib:malaysia":     [M.ilmuMini, M.gemFlash, M.groqBig],
-  "ib:design":       [M.gemFlash, M.groqBig, M.misMedium, M.gemLite],
-  "ib:redteam":      [M.misSmall, M.orFree, M.groqQwen],
+  "ib:public-bulk":  [M.gemLite, M.groqSmall, M.orFree, M.cfSmall],
+  "ib:malaysia":     [M.ilmuMini, M.cfSea, M.gemFlash, M.groqBig],
+  "ib:design":       [M.gemFlash, M.groqBig, M.gemLite, M.cfBig],
+  "ib:redteam":      [M.orFree, M.groqQwen, M.cfBig],
 };
 
 /** Job classes that are always confidential, whatever the caller says. */
@@ -73,7 +75,7 @@ export const ALWAYS_CONFIDENTIAL: JobClass[] = ["ib:confidential"];
  * Jury panel (8.7.3): 5 judges + chair, one provider per judge so disagreement is real.
  * Each judge has its own model first, then substitutes. Call llm() with
  * `models: JURY[judge], confidential: !submission.is_public`: for a private
- * submission the router drops Gemini and Mistral (they train on data), so the
+ * submission the router drops Gemini and OpenRouter (they train on data), so the
  * sponsor and social-impact judges move to a non-training substitute and the
  * score card marks them "substitute model" (result.fallback). celine, 12-11.
  */
@@ -81,7 +83,7 @@ export const JURY: Record<string, ModelRef[]> = {
   sponsor:         [M.gemFlash, M.cfBig, M.groqBig],
   technical:       [M.groqQwen, M.groqBig, M.cfBig],
   ux:              [M.cfBig, M.groqSmall, M.groqBig],
-  social_impact:   [M.misSmall, M.cfSmall, M.groqSmall],
+  social_impact:   [M.orFree, M.cfSea, M.groqSmall],
   local_relevance: [M.ilmuBig, M.cfBig, M.groqBig],
   chair:           [M.groqBig, M.cfBig, M.ilmuBig],
 };
