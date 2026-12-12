@@ -6,3 +6,13 @@ project_id = "iobdfmahakcpimtktvbv"
 # Bid Room API (T2.2): solvers and clients open signed links without logging in; the function checks the link itself.
 [functions.bridge]
 verify_jwt = false
+
+# MCP servers (T1.4, #13): read only; RLS decides what each caller sees (visitor key or the user's JWT).
+[functions.ib-data]
+verify_jwt = false
+
+[functions.ib-match]
+verify_jwt = false
+
+[functions.ib-research]
+verify_jwt = false
