@@ -4,6 +4,10 @@
 import { EmbedRequest, EmbedResult, Llm, LlmError, LlmRequest, LlmResult } from "../llm/router.ts";
 import type { Db } from "../db.ts";
 import type { ImageFn, ImageRequest } from "../llm/image.ts";
+import type { Email, SendResult } from "../email.ts";
+
+/** Sends one email through sendEmail() (Brevo, demo redirect, email_log, one send per ref). */
+export type Mailer = (e: Email) => Promise<SendResult>;
 
 /** Public file storage (Supabase Storage). Returns the public URL. */
 export interface Storage {
@@ -30,6 +34,7 @@ export interface AgentContext {
   /** Text-to-image (Cloudflare), linked to this run in ai_calls. */
   image: (req: Omit<ImageRequest, "ctx">) => ReturnType<ImageFn>;
   storage: Storage;
+  mail: Mailer;
 }
 
 export interface AgentDef {
@@ -54,7 +59,7 @@ export interface WorkerResult { id: string; kind: string; status: "done" | "fail
 
 /** One worker tick: claim due jobs and run each one's agent. */
 export async function runWorker(
-  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; db?: Db; image?: ImageFn; storage?: Storage; now?: () => number },
+  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; db?: Db; image?: ImageFn; storage?: Storage; mail?: Mailer; now?: () => number },
   max = 5,
 ): Promise<WorkerResult[]> {
   const now = deps.now ?? Date.now;
@@ -85,6 +90,7 @@ export async function runWorker(
       db: deps.db ?? new Proxy({} as Db, { get: () => missing("db") }),
       image: (req) => deps.image ? deps.image({ ...req, ctx: runCtx }) : missing("image")(),
       storage: deps.storage ?? { upload: missing("storage"), read: missing("storage") },
+      mail: deps.mail ?? missing("mail"),
     };
     try {
       const output = await def.run(p, ctx);
