@@ -69,7 +69,8 @@ export const CHAINS: Record<JobClass, ModelRef[]> = {
   "ib:malaysia":     [M.ilmuMini, M.cfSea, M.gemFlash, M.groqBig],
   "ib:design":       [M.gemFlash, M.groqBig, M.gemLite, M.cfBig],
   "ib:redteam":      [M.orFree, M.groqQwen, M.cfBig],
-  "ib:vision":       [M.gemLite, M.gemFlash, M.cfGemma, M.cfVision],
+  // Llama 3.2 vision needs a licence "agree" on the account first: not used (llm-ping 12-12).
+  "ib:vision":       [M.gemLite, M.cfGemma, M.gemFlash],
 };
 
 /** Job classes that are always confidential, whatever the caller says. */

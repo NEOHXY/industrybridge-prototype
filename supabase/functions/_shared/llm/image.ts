@@ -70,8 +70,8 @@ export function createImage(deps: {
       if (m === IMAGE_MODELS.phoenix) {
         Object.assign(j, { width: w, height: h, num_steps: 25, guidance: 4 });
         if (req.negativePrompt) j.negative_prompt = req.negativePrompt;
-      } else j.steps = 6;
-      if (req.seed != null) j.seed = req.seed;
+      } else j.steps = 6;   // FLUX.1 schnell takes no seed
+      if (req.seed != null && m === IMAGE_MODELS.phoenix) j.seed = req.seed;
       body = JSON.stringify(j);
       headers["Content-Type"] = "application/json";
     }
