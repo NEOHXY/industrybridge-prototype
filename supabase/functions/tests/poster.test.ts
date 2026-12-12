@@ -5,7 +5,7 @@ import { MemoryStore } from "../_shared/llm/store.ts";
 import { createImage, IMAGE_MODELS } from "../_shared/llm/image.ts";
 import { MemoryJobsStore, runWorker } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
-import { CANDIDATES, cleanBrief, drawPrompt, factsFrom, MAX_DRAWS, norm, STYLES, yes } from "../_shared/agents/poster.ts";
+import { CANDIDATES, cleanBrief, CODE_BGS, drawPrompt, factsFrom, MAX_DRAWS, norm, STYLES, yes } from "../_shared/agents/poster.ts";
 import type { Db } from "../_shared/db.ts";
 
 const KEYS: Record<string, string> = { GROQ_API_KEY: "k", GEMINI_API_KEY: "k", CF_API_TOKEN: "t", CF_ACCOUNT_ID: "a" };
@@ -94,51 +94,60 @@ async function drain(w: ReturnType<typeof world>) {
 }
 
 async function pick(w: ReturnType<typeof world>, draft: number, template: string) {
-  // what choose_poster does in SQL
+  // what choose_poster does in SQL for an AI background
   Object.assign(w.poster, { template, chosen: draft, image_url: null, status: "generating", step: "final" });
   w.jobs.enqueue("poster.design", { poster_id: "po1" });
   await drain(w);
 }
+async function askAi(w: ReturnType<typeof world>) {
+  // what request_ai_backgrounds does in SQL
+  Object.assign(w.poster, { status: "generating", step: "draw" });
+  w.jobs.enqueue("poster.design", { poster_id: "po1" });
+  await drain(w);
+}
+const aiDrafts = (w: ReturnType<typeof world>) => w.poster.drafts.filter((d: any) => d.kind !== "code");
 
-Deno.test("poster.design: brief -> 3 clean backgrounds -> organiser picks -> Phoenix final, ready to approve", async () => {
+Deno.test("poster.design: brief -> 3 code backgrounds at once, no image calls, facts from the database", async () => {
   const w = world([""]);
   await drain(w);
-  assertEquals([w.poster.status, w.poster.step], ["ready", "pick"]);
-  assertEquals(w.poster.template, "songket");
-  assertEquals(w.poster.drafts.length, CANDIDATES);
-  assert(w.poster.drafts.every((d: any) => d.qa.ok && d.plain && d.prompt && Number.isInteger(d.seed)));
+  assertEquals([w.poster.status, w.poster.step, w.poster.template], ["ready", "pick", "songket"]);
+  assertEquals(w.poster.drafts.map((d: any) => d.style), CODE_BGS.songket);
+  assert(w.poster.drafts.every((d: any) => d.kind === "code" && d.qa.ok && Number.isInteger(d.seed)));
+  assertEquals(w.seen.filter((s) => s.image).length, 0);
   assertEquals(w.poster.layers.facts.prize, "RM 10,000 prize pool");
   assertEquals(w.poster.layers.facts.sponsors, "Sponsors: PayNet");
-  assertEquals(w.poster.image_url ?? null, null, "nothing final before the organiser picks");
-  assertEquals(w.seen.filter((s) => s.image).length, CANDIDATES);
-  await pick(w, 1, "editorial");
-  assertEquals([w.poster.status, w.poster.step], ["ready", "done"]);
-  assertEquals(w.poster.image_model, IMAGE_MODELS.phoenix.model);
-  assertEquals(w.poster.image_url, "https://s/posters/po1/final-2.png");
-  assert(w.seen.at(-2).image?.includes("phoenix") || w.seen.some((s) => s.image?.includes("phoenix")));
 });
 
-Deno.test("poster.design: a background with drawn text is dropped and redrawn more strictly", async () => {
+Deno.test("poster.design: AI backgrounds on request -> 3 clean ones -> organiser picks -> Phoenix final", async () => {
+  const w = world([""]);
+  await drain(w);
+  await askAi(w);
+  assertEquals([w.poster.status, w.poster.step], ["ready", "pick"]);
+  assertEquals(aiDrafts(w).length, CANDIDATES);
+  assert(aiDrafts(w).every((d: any) => d.qa.ok && d.prompt && Number.isInteger(d.seed)));
+  assertEquals(w.poster.drafts.length, 3 + CANDIDATES, "code backgrounds stay");
+  await pick(w, 4, "editorial");
+  assertEquals([w.poster.status, w.poster.step], ["ready", "done"]);
+  assertEquals(w.poster.image_model, IMAGE_MODELS.phoenix.model);
+  assertEquals(w.poster.image_url, "https://s/posters/po1/final-5.png");
+});
+
+Deno.test("poster.design: an AI background with drawn text is dropped and redrawn more strictly", async () => {
   const w = world(["HACKATIHOM", "", ""]);
   await drain(w);
-  assertEquals(w.poster.status, "ready");
-  assertEquals(w.poster.drafts.length, CANDIDATES + 1);
-  assertEquals(w.poster.drafts[0].qa.ok, false);
-  assert(w.poster.drafts[1].prompt.includes("not even tiny"));
+  await askAi(w);
+  const ai = aiDrafts(w);
+  assertEquals(ai.length, CANDIDATES + 1);
+  assertEquals(ai[0].qa.ok, false);
+  assert(ai[1].prompt.includes("not even tiny"));
   assert(w.poster.qa.some((q: any) => q.ok === false && /HACKATIHOM/.test(q.detail)));
 });
 
-Deno.test("poster.design: no clean background in 6 draws -> failed, with the reason", async () => {
+Deno.test("poster.design: no clean AI background in 6 draws -> still ready with the code backgrounds", async () => {
   const w = world(["ABC"]);
   await drain(w);
-  assertEquals(w.poster.status, "failed");
-  assertEquals(w.poster.drafts.length, MAX_DRAWS);
-  assert(/no clean background/.test(w.poster.error));
-});
-
-Deno.test("poster.design: fewer than 3 clean ones after 6 draws still lets the organiser pick", async () => {
-  const w = world(["X", "X", "", "X", "X", "X"]);
-  await drain(w);
+  await askAi(w);
   assertEquals([w.poster.status, w.poster.step], ["ready", "pick"]);
-  assertEquals(w.poster.drafts.filter((d: any) => d.qa.ok).length, 1);
+  assertEquals(aiDrafts(w).length, MAX_DRAWS);
+  assert(w.poster.qa.some((q: any) => /code backgrounds remain/.test(q.detail ?? "")));
 });

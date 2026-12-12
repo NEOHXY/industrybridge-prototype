@@ -1,9 +1,11 @@
 // poster.design (#16, PLAN.md 8.7.4): designed templates + AI text-free backgrounds.
 //   art_director  -> brief: headline, tagline, kicker, palette, one of 5 templates, scene, icons
-//   background    -> FLUX.2 klein draws text-free backgrounds in the template's style (3 candidates)
-//   qa_reviewer   -> a vision model rejects any drawn text, garbled marks or unsafe content
+//   background    -> 3 code-drawn backgrounds (poster/backgrounds.js styles) that suit the template: instant,
+//                    always clean, palette-matched. On request (request_ai_backgrounds) FLUX.2 klein also
+//                    draws text-free scene backgrounds in the template's style.
+//   qa_reviewer   -> a vision model rejects any AI background with drawn text, garbled marks or unsafe content
 //   (organiser)   -> picks a background and a template in poster/preview.html (choose_poster)
-//   final         -> Phoenix re-renders the chosen background at high quality; kept only if it passes QA
+//   final         -> for an AI pick, Phoenix re-renders it at high quality; kept only if it passes QA
 // Every word on the poster is HTML set by poster/templates.js, so spelling is always right, and facts
 // (dates, prize, link, sponsors) come only from the database; a missing fact is left out.
 // One step per job run (image calls are slow): the job re-queues itself for the next step.
@@ -26,6 +28,14 @@ export const STYLES: Record<string, string> = {
   songket: "rich warm illustration inspired by Malaysian songket and batik motifs, deep colours with gold accents",
 };
 export const TEMPLATE_IDS = Object.keys(STYLES);
+/** Code-drawn background styles (poster/backgrounds.js) that suit each template, best first. */
+export const CODE_BGS: Record<string, string[]> = {
+  swiss: ["bauhaus", "waves", "contour"], editorial: ["aurora", "contour", "waves"], riso: ["halftone", "bauhaus", "waves"],
+  block: ["isometric", "contour", "aurora"], songket: ["songket", "waves", "aurora"],
+};
+export const codeDrafts = (template: string, rand = Math.random) =>
+  (CODE_BGS[template] ?? CODE_BGS.editorial).map((style) => ({ kind: "code", style, seed: 1 + Math.floor(rand() * 9999), qa: { ok: true, why: "" } }));
+const isAi = (d: any) => d?.kind !== "code";
 /** Three framings so the candidates differ, not just the noise seed. */
 export const SHOTS = ["wide establishing view", "close-up detail view", "high angle overhead view"];
 
@@ -180,7 +190,12 @@ async function step(ctx: AgentContext, poster: any, program: any) {
     });
     const brief = cleanBrief(r.json, copy.headline ?? program.name);
     qa.push({ agent: "art_director", ok: true, detail: `brief ready (${brief.template})`, model: `${r.provider}/${r.model}` });
-    await next(ctx, poster, { brief, template: brief.template, qa, headline_in_html: true, step: "draw" });
+    const sponsorRows = await ctx.db.select("sponsor_outreach", `program_id=eq.${program.id}&stage=eq.committed&select=sponsors(name)`);
+    const facts = factsFrom(program, sponsorRows.map((r: any) => r.sponsors?.name).filter(Boolean), site);
+    const code = codeDrafts(brief.template);
+    qa.push({ agent: "background", ok: true, detail: `code backgrounds: ${code.map((d) => d.style).join(", ")}` });
+    await next(ctx, poster, { brief, template: brief.template, qa, drafts: code, headline_in_html: true,
+      layers: { facts, icons: brief.icons }, status: "ready", step: "pick" });
     return { step: "brief", template: brief.template };
   }
 
@@ -188,14 +203,14 @@ async function step(ctx: AgentContext, poster: any, program: any) {
 
   if (poster.step === "draw") {
     // background: one draft per run; the framing rotates so the candidates differ
-    const n = drafts.filter((d) => d.qa?.ok).length;
+    const n = drafts.filter((d) => isAi(d) && d.qa?.ok).length;
     const seed = Math.floor(Math.random() * 2 ** 31);
     const strict = /text|marks/.test(drafts.at(-1)?.qa?.why ?? "");
     const prompt = drawPrompt(b, n, strict);
     const img = await ctx.image({ quality: "draft", prompt, seed, width: 1024, height: 1024 });
     const url = await upload(ctx, poster, `draft-${drafts.length + 1}`, img);
     drafts.push({ url, model: img.model, seed, prompt, plain: true, mime: img.mime, qa: null });
-    await next(ctx, poster, { drafts, tries: drafts.length, step: "check" });
+    await next(ctx, poster, { drafts, tries: drafts.filter(isAi).length, step: "check" });
     return { step: "draw", draft: drafts.length };
   }
 
@@ -205,26 +220,20 @@ async function step(ctx: AgentContext, poster: any, program: any) {
     const check = await checkImage(ctx, bytes, mime);
     d.qa = { ok: check.ok, why: check.why, reader: check.reader };
     qa.push({ agent: "qa_reviewer", ok: check.ok, detail: check.ok ? `background ${drafts.length} ok` : `background ${drafts.length}: ${check.why}`, reader: check.reader });
-    const good = drafts.filter((x) => x.qa?.ok).length;
-    if (good < CANDIDATES && drafts.length < MAX_DRAWS) {
+    const ai = drafts.filter(isAi), good = ai.filter((x) => x.qa?.ok).length;
+    if (good < CANDIDATES && ai.length < MAX_DRAWS) {
       await next(ctx, poster, { drafts, qa, step: "draw" });
       return { step: "check", ok: check.ok, good };
     }
-    if (!good) {
-      await next(ctx, poster, { drafts, qa, status: "failed", error: `no clean background in ${drafts.length} tries`, step: "done" });
-      return { step: "check", failed: true };
-    }
-    // Facts for the template, straight from the database. Sponsors: only those committed to this program.
-    const sponsorRows = await ctx.db.select("sponsor_outreach", `program_id=eq.${program.id}&stage=eq.committed&select=sponsors(name)`);
-    const facts = factsFrom(program, sponsorRows.map((r: any) => r.sponsors?.name).filter(Boolean), site);
-    await next(ctx, poster, { drafts, qa, layers: { facts, icons: b.icons }, status: "ready", step: "pick" });
+    if (!good) qa.push({ agent: "background", ok: false, detail: `no clean AI background in ${ai.length} tries: the code backgrounds remain` });
+    await next(ctx, poster, { drafts, qa, status: "ready", step: "pick" });
     return { step: "check", ready: good };
   }
 
   if (poster.step === "final") {
     // Phoenix re-renders the organiser's pick (same prompt and seed); the draft stays if the final fails QA.
     const d = drafts[poster.chosen];
-    if (!d?.qa?.ok) throw new Error("chosen background is not a passing candidate");
+    if (!d?.qa?.ok || !isAi(d)) throw new Error("chosen background is not a passing AI candidate");
     let url = d.url, model = d.model;
     const img = await ctx.image({ quality: "final", prompt: d.prompt ?? drawPrompt(b, 0, true), seed: d.seed, width: 1024, height: 1024 });
     if (img.model !== d.model) {

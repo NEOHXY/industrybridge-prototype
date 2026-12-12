@@ -188,14 +188,10 @@ jobs:
             case "$st" in *'"failed"'*|*'"done"'*|*'"pick"'*) break;; esac
           done; }
           wait_poster
-          # The demo stands in for the organiser: first clean background, the art director's template.
-          if /tmp/sql.sh "select step from public.posters where id = '$po'" | jq -e '.[0].step == "pick"' > /dev/null; then
-            /tmp/sql.sh "with c as (select id, program_id, is_demo, (select min(i - 1) from jsonb_array_elements(drafts) with ordinality as e(d, i) where (d -> 'qa' ->> 'ok')::boolean) as k from public.posters where id = '$po')
-              , u as (update public.posters p set chosen = c.k, template = coalesce(p.template, 'editorial'), status = 'generating', step = 'final' from c where p.id = c.id returning p.id)
-              insert into public.jobs (kind, payload) select 'poster.design', jsonb_build_object('poster_id', c.id, 'program_id', c.program_id, 'is_demo', c.is_demo) from c, u" > /dev/null
-            echo "picked a background; drawing the final"
-            wait_poster
-          fi
+          # The demo stands in for the organiser: it picks the first code background with the art director's
+          # template and approves, so the poster is public and the preview link works without signing in.
+          /tmp/sql.sh "update public.posters set chosen = 0, image_model = 'code:' || (drafts -> 0 ->> 'style'), step = 'done', status = 'approved'
+            where id = '$po' and step = 'pick' and drafts -> 0 ->> 'kind' = 'code'" > /dev/null
           /tmp/sql.sh "select brief, drafts, chosen, template, image_url, image_model, qa, error from public.posters where id = '$po'" | jq '.[0]'
           /tmp/sql.sh "select layers -> 'facts' as facts from public.posters where id = '$po'" | jq -c '.[0].facts'
           echo "preview: https://industrybridge.netlify.app/poster/preview.html?poster=$po"

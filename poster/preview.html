@@ -37,6 +37,7 @@
   <section class="grid" id="grid"></section>
   <section class="row">
     <button class="primary" id="choose" disabled>Use this design</button>
+    <button class="chip" id="ai" hidden>Also draw AI scene backgrounds</button>
     <button class="primary" id="approve" disabled>Approve poster</button>
   </section>
   <section class="qa" id="qa" hidden></section>
@@ -47,6 +48,7 @@
 <script src="../api.js"></script>
 <script type="module">
 import { renderPoster, checkPoster, POSTER_CSS, POSTER_FONTS_URL, TEMPLATES, FORMATS } from "./templates.js";
+import { background, BACKGROUNDS } from "./backgrounds.js";
 
 document.head.insertAdjacentHTML("beforeend", `<link rel="stylesheet" href="${POSTER_FONTS_URL}"><style>${POSTER_CSS}</style>`);
 const q = new URLSearchParams(location.search);
@@ -57,8 +59,11 @@ const msg = (t) => { $("#msg").textContent = t; };
 const DEMO = {
   id: null, status: "ready", template: null, chosen: null,
   brief: { headline: "Smart Factory Hackathon", tagline: "Students build AI for real Melaka factories", kicker: "Hackathon 2027",
-    palette: ["#FF6F61", "#4CAF50", "#2196F3"], icons: ["factory", "cpu", "lightbulb"], template: "editorial" },
-  drafts: [{ url: "https://iobdfmahakcpimtktvbv.supabase.co/storage/v1/object/public/posters/58bd6d4d-9884-467a-b2ae-04ae4e499a15/draft-4.jpg", plain: true, qa: { ok: true } }],
+    palette: ["#0B132B", "#F4A261", "#2A9D8F"], icons: ["factory", "cpu", "lightbulb"], template: "editorial" },
+  drafts: [
+    ...["aurora", "contour", "waves", "bauhaus", "isometric", "halftone", "songket"].map((style) => ({ kind: "code", style, seed: 3, qa: { ok: true } })),
+    { url: "https://iobdfmahakcpimtktvbv.supabase.co/storage/v1/object/public/posters/58bd6d4d-9884-467a-b2ae-04ae4e499a15/draft-4.jpg", plain: true, qa: { ok: true } },
+  ],
   layers: { facts: { dates: "1 Mar 2027 – 12 Apr 2027", register_by: "Register by 20 Jan 2027", prize: "RM 8,000 prize pool", format: "Hybrid",
     host: "Hosted by Melaka Factory Futures Network (demo)", sponsors: "Sponsors: PayNet", link: "https://industrybridge.netlify.app/?program=P001" } },
 };
@@ -73,15 +78,21 @@ async function load() {
   poster = data;
 }
 
-function candidates() { return (poster.drafts ?? []).filter((d) => d.plain !== false && d.qa?.ok); }
+function candidates() { return (poster.drafts ?? []).filter((d) => d.qa?.ok && (d.kind === "code" || d.plain !== false)); }
+/** Image for a candidate: code styles are drawn here from the brief's palette; an AI pick shows its final once ready. */
+function imageOf(d) {
+  if (!d) return null;
+  if (d.kind === "code") return background(d.style, poster.brief?.palette, d.seed);
+  return poster.image_url && poster.drafts.indexOf(d) === poster.chosen ? poster.image_url : d.url;
+}
 
 function draw() {
   const b = poster.brief ?? {}; const c = candidates();
   $("#title").textContent = `Poster preview · ${b.headline ?? ""}`;
   $("#formats").innerHTML = Object.keys(FORMATS).map((f) => `<button class="chip" data-f="${f}" aria-pressed="${f === format}">${f}</button>`).join("");
-  $("#bgs").innerHTML = c.map((d, i) => `<img src="${d.url}" data-i="${i}" aria-pressed="${i === bg}" alt="background ${i + 1}">`).join("") || "<span>No background yet: the AI is still drawing.</span>";
-  const image = poster.image_url && poster.chosen != null ? poster.image_url : c[bg]?.url;
-  const data = { ...b, image, facts: poster.layers?.facts ?? {} };
+  $("#bgs").innerHTML = c.map((d, i) => `<img src="${imageOf(d)}" data-i="${i}" aria-pressed="${i === bg}" title="${d.kind === "code" ? BACKGROUNDS[d.style] : "AI scene"}" alt="background ${i + 1}">`).join("") ||
+    "<span>No background yet: still working.</span>";
+  const data = { ...b, image: imageOf(c[bg]), drawn: c[bg]?.kind === "code", facts: poster.layers?.facts ?? {} };
   template ??= poster.template ?? b.template ?? "editorial";
   $("#grid").innerHTML = Object.entries(TEMPLATES).map(([id, name]) =>
     `<div class="card" data-t="${id}" aria-pressed="${id === template}">${renderPoster(data, { template: id, format })}<div class="name"><span>${name}</span><span class="warn" data-w="${id}"></span></div></div>`).join("");
@@ -92,6 +103,7 @@ function draw() {
     }
   }));
   $("#choose").disabled = !poster.id || !c.length || poster.status === "approved";
+  $("#ai").hidden = !poster.id || poster.status !== "ready" || (poster.drafts ?? []).some((d) => d.kind !== "code");
   $("#approve").disabled = !poster.id || poster.status !== "ready" || poster.chosen == null;
   if (poster.qa?.length) { $("#qa").hidden = false; $("#qa").innerHTML = "<strong>Checks</strong><br>" + poster.qa.map((x) => `${x.ok ? "✓" : "✗"} ${x.agent}: ${x.detail ?? x.check ?? ""}`).join("<br>"); }
 }
@@ -104,7 +116,13 @@ document.addEventListener("click", async (e) => {
   if (e.target.id === "choose") {
     const sb = window.IB.api.client();
     const { error } = await sb.rpc("choose_poster", { p_poster: poster.id, p_draft: poster.drafts.indexOf(candidates()[bg]), p_template: template });
-    msg(error ? error.message : "Saved. The final high-quality background is being drawn; refresh in a minute.");
+    const code = candidates()[bg]?.kind === "code";
+    msg(error ? error.message : code ? "Saved." : "Saved. The final high-quality background is being drawn; refresh in a minute.");
+    if (!error) { await load(); draw(); }
+  }
+  if (e.target.id === "ai") {
+    const { error } = await window.IB.api.client().rpc("request_ai_backgrounds", { p_poster: poster.id });
+    msg(error ? error.message : "The AI is drawing scene backgrounds; refresh in a few minutes.");
   }
   if (e.target.id === "approve") {
     const { error } = await window.IB.api.client().rpc("approve_poster", { p_poster: poster.id });
@@ -112,7 +130,7 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-load().then(draw).catch((e) => msg(e.message));
+load().then(() => { const i = candidates().indexOf(poster.drafts?.[poster.chosen]); if (i >= 0) bg = i; draw(); }).catch((e) => msg(e.message));
 </script>
 </body>
 </html>

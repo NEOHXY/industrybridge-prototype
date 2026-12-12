@@ -7,6 +7,7 @@
 //
 // data = { headline, tagline, kicker, image, palette: ["#hex", ...], icons: ["rocket", ...],
 //          facts: { dates, register_by, prize, format, host, sponsors, link } }   (any fact may be missing)
+//   drawn: true when the image is a code background (poster/backgrounds.js): kept in full colour
 
 export const TEMPLATES = {
   swiss: "Swiss grid",
@@ -99,7 +100,7 @@ export const POSTER_CSS = `
 // ---------- templates ----------
 function swiss(d, r, tall) {
   const f = d.facts ?? {}; const pz = prizeBig(f.prize);
-  const imgH = tall ? 46 : 52;
+  const imgH = tall ? 46 : 46;
   return `<div class="ibp ibp-swiss" style="background:${r.light};color:#111">
   <div class="ibp-img" style="position:absolute;left:0;top:0;width:100%;height:${imgH}cqh;background-image:url('${esc(d.image)}')"></div>
   <div style="position:absolute;left:0;top:${imgH}cqh;width:100%;height:1.4cqw;background:${r.accent}"></div>
@@ -145,7 +146,7 @@ function riso(d, r, tall) {
   const size = fit(d.headline.toUpperCase(), tall ? 15 : 11.5, 6, 7);
   return `<div class="ibp ibp-riso ibp-grain" style="background:${paper};color:${ink}">
   <div style="position:absolute;right:${tall ? 8 : 6}cqw;top:${tall ? 8 : 6}cqw;width:${tall ? 84 : 46}cqw;height:${tall ? 84 : 46}cqw;border-radius:50%;overflow:hidden;background:${ink2}">
-    <div class="ibp-img" style="position:absolute;inset:0;background-image:url('${esc(d.image)}');filter:grayscale(1) contrast(1.25);mix-blend-mode:multiply"></div>
+    <div class="ibp-img" style="position:absolute;inset:0;background-image:url('${esc(d.image)}');${d.drawn ? "" : "filter:grayscale(1) contrast(1.25);mix-blend-mode:multiply"}"></div>
   </div>
   <div style="position:absolute;left:6cqw;top:${tall ? 8 : 6}cqw" class="ibp-caps ibp-mono"><span style="font-size:2.2cqw;color:${ink}">${esc(d.kicker ?? "Hackathon")}</span></div>
   <div style="position:absolute;left:6cqw;right:6cqw;bottom:6cqw;display:flex;flex-direction:column;gap:${tall ? 3 : 2}cqw">
@@ -160,15 +161,16 @@ function riso(d, r, tall) {
 </div>`;
 }
 
-function block(d, r, tall) {
+function block(d, r, tall, ratio = 1) {
   const f = d.facts ?? {}; const pz = prizeBig(f.prize);
+  const ih = ratio < 1.6 ? 44 : 52;   // A4 is shorter than a story: less image, same text
   const clip = tall ? "polygon(0 0,100% 0,100% 100%,0 82%)" : "polygon(28% 0,100% 0,100% 100%,0 100%)";
   return `<div class="ibp ibp-block" style="background:${r.dark};color:#fff">
-  <div class="ibp-img" style="position:absolute;${tall ? "left:0;top:0;width:100%;height:52cqh" : "right:0;top:0;width:58cqw;height:100%"};background-image:url('${esc(d.image)}');clip-path:${clip}"></div>
-  <div style="position:absolute;${tall ? "left:0;top:0;width:100%;height:52cqh" : "right:0;top:0;width:58cqw;height:100%"};background:${r.accent};mix-blend-mode:multiply;opacity:.25;clip-path:${clip}"></div>
-  ${pz ? `<div style="position:absolute;${tall ? "right:7cqw;top:calc(52cqh - 16cqw)" : "right:6cqw;bottom:6cqw"};width:${tall ? 30 : 22}cqw;height:${tall ? 30 : 22}cqw;border-radius:50%;background:${r.accent};color:${r.onAccent};display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-10deg);text-align:center">
+  <div class="ibp-img" style="position:absolute;${tall ? "left:0;top:0;width:100%;height:${ih}cqh" : "right:0;top:0;width:58cqw;height:100%"};background-image:url('${esc(d.image)}');clip-path:${clip}"></div>
+  <div style="position:absolute;${tall ? "left:0;top:0;width:100%;height:${ih}cqh" : "right:0;top:0;width:58cqw;height:100%"};background:${r.accent};mix-blend-mode:multiply;opacity:.25;clip-path:${clip}"></div>
+  ${pz ? `<div style="position:absolute;${tall ? "right:7cqw;top:calc(${ih}cqh - 16cqw)" : "right:6cqw;bottom:6cqw"};width:${tall ? 30 : 22}cqw;height:${tall ? 30 : 22}cqw;border-radius:50%;background:${r.accent};color:${r.onAccent};display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-10deg);text-align:center">
     <div style="font:400 ${tall ? 7.5 : 5.4}cqw/1 'Bebas Neue',sans-serif">${esc(pz.big)}</div><div class="ibp-caps" style="font-size:${tall ? 2.1 : 1.5}cqw">${esc(pz.small || "prize")}</div></div>` : ""}
-  <div style="position:absolute;left:6cqw;${tall ? "right:6cqw;top:56cqh;bottom:6cqw" : "width:46cqw;top:6cqw;bottom:6cqw"};display:flex;flex-direction:column;gap:${tall ? 3 : 2.2}cqw">
+  <div style="position:absolute;left:6cqw;${tall ? "right:6cqw;top:${ih + 4}cqh;bottom:6cqw" : "width:46cqw;top:6cqw;bottom:6cqw"};display:flex;flex-direction:column;gap:${tall ? 3 : 2.2}cqw">
     <span class="ibp-caps" style="font-size:${tall ? 2.6 : 2}cqw;color:${r.accentOnDark}">${esc(d.kicker ?? "Hackathon")}</span>
     <h1 style="font:400 ${fit(d.headline.toUpperCase(), tall ? 19 : 12.5, 7, 7)}cqw/0.86 'Bebas Neue',Impact,sans-serif;letter-spacing:.005em;color:#fff;text-transform:uppercase">${esc(d.headline)}</h1>
     ${d.tagline ? `<p style="font:500 ${tall ? 3.5 : 2.4}cqw/1.35 Inter,sans-serif;color:#fff;opacity:.9">${esc(d.tagline)}</p>` : ""}
@@ -209,7 +211,7 @@ const RENDER = { swiss, editorial, riso, block, songket };
 export function renderPoster(data, { template = "editorial", format = "square" } = {}) {
   const [w, h] = FORMATS[format] ?? FORMATS.square;
   const r = roles(data.palette);
-  const body = (RENDER[template] ?? editorial)({ ...data, headline: String(data.headline ?? "") }, r, h / w > 1.3);
+  const body = (RENDER[template] ?? editorial)({ ...data, headline: String(data.headline ?? "") }, r, h / w > 1.3, h / w);
   return body.replace(/^<div class="ibp ([^"]*)" style="/, `<div data-format="${format}" data-template="${template}" class="ibp $1" style="width:100%;aspect-ratio:${w}/${h};`);
 }
 
