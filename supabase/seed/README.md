@@ -14,8 +14,9 @@ No secret key is needed.
 - **What it loads:** 15 fictional people (auth users without passwords, `.test` emails), 6 programs with
   modules, teams, submissions, room R001, hall records and mentor slots; the 12 students sign up for P001
   through `register_solo`; CH001 and its company; 11 experts with papers; 9 partners; 13 past hackathons, sponsors, topics.
-- **Not loaded yet:** `_staged_proposals` (bids go in when CH001 reaches `receiving`) and embeddings
-  (they wait for the Gemini key from T0.4).
+- **Embeddings:** the seed queues one `embed.experts` job (never two at once); celine's jobs worker (T1.3, #38)
+  embeds the experts through `llm.embed()` and only re-embeds experts whose text changed.
+- **Not loaded yet:** `_staged_proposals` (bids go in when CH001 reaches `receiving`).
 - **Value mapping** (seed → schema): `published` → `approved`; `Hybrid (Melaka + online)` → `hybrid` + `venue = Melaka`;
   team roles like `Lead / data` → `role = leader`, kept in `position`; alert `daily`/`weekly` → `alert_frequency`;
   library `type` → `kind`; slot `on site` → `in_person`; expert emails → `expert_contacts`.

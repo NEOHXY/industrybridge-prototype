@@ -102,6 +102,8 @@ check('13 past hackathons, 10 sponsors, 11 topics; H013 links to P006',
   (await n(`select count(*) n from hackathon_library`)) === 13 && (await n(`select count(*) n from sponsors`)) === 10
   && (await n(`select count(*) n from sponsor_topics`)) === 11
   && !!(await one(`select 1 from hackathon_library h join programs p on p.id = h.program_id where h.code = 'H013' and p.code = 'P006'`)));
+check('exactly one embed.experts job is queued, even after two seed runs',
+  (await n(`select count(*) n from jobs where kind = 'embed.experts' and status = 'queued'`)) === 1);
 check('every row the seed wrote is flagged is_demo',
   (await n(`select (select count(*) from programs where not is_demo) + (select count(*) from experts where not is_demo)
                  + (select count(*) from hackathon_library where not is_demo) + (select count(*) from teams where code is not null and not is_demo) n`)) === 0);
