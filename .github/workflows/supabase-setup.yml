@@ -13,7 +13,7 @@ on:
     inputs:
       migrations:
         description: "Migration files to apply, comma separated (blank = none)"
-        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql,20261212000900_poster_templates.sql"
+        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql,20261212000900_poster_templates.sql,20261212300100_bridge_agents.sql"
         required: false
       demo_inbox:
         description: "DEMO_INBOX address (blank = leave as is)"
@@ -33,6 +33,10 @@ on:
       poster_id:
         description: "With demo_poster: follow this existing poster instead of making a new one"
         required: false
+      demo_bridge:
+        description: "Run demo challenge CH001 from Draft to Selecting (resets CH001's demo shortlist, bids and brief first)"
+        type: boolean
+        default: false
       ping_body:
         description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
         default: "{}"
@@ -196,3 +200,48 @@ jobs:
           /tmp/sql.sh "select layers -> 'facts' as facts from public.posters where id = '$po'" | jq -c '.[0].facts'
           echo "preview: https://industrybridge.netlify.app/poster/preview.html?poster=$po"
           /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 8" | jq -c '.[]'
+
+      - name: Demo Bridge Match (CH001 Draft -> Selecting through the cron worker)
+        if: ${{ inputs.demo_bridge }}
+        run: |
+          CH=$(/tmp/sql.sh "select id from public.challenges where code = 'CH001' and is_demo" | jq -r '.[0].id // empty')
+          [ -n "$CH" ] || { echo "no demo CH001"; exit 1; }
+          /tmp/sql.sh "delete from public.engagements where challenge_id = '$CH'; delete from public.qna where challenge_id = '$CH';
+            delete from public.proposals where challenge_id = '$CH'; delete from public.candidates where challenge_id = '$CH';
+            delete from public.challenge_briefs where challenge_id = '$CH';
+            update public.challenges set status = 'draft', selected_track = null, selected_proposal_id = null, compare_summary = null,
+              market_low = null, market_high = null, market_note = null where id = '$CH'" > /dev/null
+          wait_ch() { for i in $(seq 1 20); do sleep 20
+            st=$(/tmp/sql.sh "select status from public.challenges where id = '$CH'" | jq -r '.[0].status')
+            echo "$(date -u +%H:%M:%S) $st"; case " $* " in *" $st "*) return 0;; esac; done; return 1; }
+          step() { /tmp/sql.sh "update public.challenges set status = '$1' where id = '$CH'" > /dev/null; echo "-> $1"; }
+
+          step briefing; wait_ch briefed draft || exit 1
+          /tmp/sql.sh "select recommended_track, track_research, track_partner, track_open, recommend_reason, keywords from public.challenge_briefs where challenge_id = '$CH'" | jq -c '.[0]'
+
+          step scouting; wait_ch shortlisted briefed || exit 1
+          /tmp/sql.sh "select code, score, fit_topic, fit_recent, fit_capacity, left(evidence, 220) as evidence from public.candidates where challenge_id = '$CH' order by solver_type, rank" | jq -c '.[]'
+
+          # the client ticks the top 2 experts; the demo also ticks DX03 (opted out) to show the Guardian block
+          /tmp/sql.sh "insert into public.candidates (challenge_id, solver_type, expert_id, rank, score, evidence, is_demo)
+            select '$CH', 'expert', id, 99, 50, 'Demo: opted-out expert ticked to show the Guardian', true from public.experts where code = 'DX03'
+            on conflict (challenge_id, expert_id) do nothing;
+            insert into public.invitations (candidate_id, selected)
+            select id, true from (select id from public.candidates where challenge_id = '$CH' and solver_type = 'expert' order by (rank = 99), rank limit 2) a
+            union select k.id, true from public.candidates k join public.experts e on e.id = k.expert_id where k.challenge_id = '$CH' and e.code = 'DX03'
+            on conflict (candidate_id) do update set selected = true;
+            update public.challenges set selected_track = 'research' where id = '$CH'" > /dev/null
+          step inviting; wait_ch invited shortlisted || exit 1
+          /tmp/sql.sh "select k.code, i.guardian_result, i.sent_at is not null as sent, i.subject from public.invitations i join public.candidates k on k.id = i.candidate_id where k.challenge_id = '$CH'" | jq -c '.[]'
+
+          # one demo bid from the first invited solver, as the Bid Room would submit it
+          K=$(/tmp/sql.sh "select k.id from public.invitations i join public.candidates k on k.id = i.candidate_id where k.challenge_id = '$CH' and i.sent_at is not null order by k.rank limit 1" | jq -r '.[0].id // empty')
+          [ -n "$K" ] || { echo "no invite was sent"; exit 1; }
+          /tmp/sql.sh "select public.bridge_submit_bid('$K', '{\"approach\": \"Train a defect classifier on the 250,000 labelled AOI images, run it on a local GPU next to line 3, and only send joints it is unsure about to the operators. Pilot on line 3 for 4 weeks.\", \"weeks\": 14, \"cost_rm\": 62000, \"team\": \"1 expert, 2 FYP students\", \"ip_terms\": \"Factory owns the model\", \"payment_terms\": \"By milestone\", \"support_months\": 3}'::jsonb)" | jq -c '.[0]'
+          step comparing; wait_ch selecting receiving || exit 1
+          /tmp/sql.sh "select ai_score, ai_strengths, ai_gaps, ai_questions from public.proposals where challenge_id = '$CH'" | jq -c '.[]'
+          /tmp/sql.sh "select compare_summary from public.challenges where id = '$CH'" | jq -r '.[0].compare_summary'
+          echo "agent log:"
+          /tmp/sql.sh "select agent, status, left(coalesce(note,''),160) as note, started_at from public.agent_runs where challenge_id = '$CH' order by started_at" | jq -c '.[]'
+          echo "models used:"
+          /tmp/sql.sh "select a.agent, c.provider, c.model, c.status from public.ai_calls c join public.agent_runs a on a.id = c.agent_run_id where a.challenge_id = '$CH' order by c.created_at" | jq -c '.[]'
