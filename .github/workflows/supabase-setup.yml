@@ -26,6 +26,10 @@ on:
         description: "Skip setup, only run llm-ping"
         type: boolean
         default: false
+      demo_poster:
+        description: "Make one poster for a demo program and print each step"
+        type: boolean
+        default: false
       ping_body:
         description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
         default: "{}"
@@ -137,7 +141,7 @@ jobs:
           code=$(curl -s -o ping.json -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/llm-ping" -H "x-worker-secret: $WS" -H "Content-Type: application/json" -d "${PING_BODY:-{\}}")
           echo "llm-ping HTTP $code"; [ "$code" = "200" ] || { head -c 400 ping.json; exit 1; }
           jq -r '.[] | select(.list) | "MODELS \(.provider): \(.list | if type=="array" then join(", ") else . end)"' ping.json
-          jq -r '.[] | select(.list|not) | [(if .ok then "OK  " else "FAIL" end), .provider, (.model // ""), ((.ms // "")|tostring), ((.dims // "")|tostring), ((.status // "")|tostring), ((.why // "")|tostring|.[0:300])] | join("  ")' ping.json
+          jq -r '.[] | select(.list|not) | [(if .ok then "OK  " else "FAIL" end), .provider, (.model // ""), ((.ms // "")|tostring), ((.dims // "")|tostring), ((.status // "")|tostring), ((.reply // "")|tostring), ((.why // "")|tostring|.[0:300])] | join("  ")' ping.json
 
       - name: embed.experts through the cron worker
         if: ${{ !inputs.only_ping }}
@@ -155,3 +159,22 @@ jobs:
           /tmp/sql.sh "select model, count(*) as n, count(embedding) as gemini_768, count(embedding_bge) as bge_1024 from public.expert_embeddings group by model" | jq -c '.[]'
           echo "cron runs (latest 3):"
           /tmp/sql.sh "select status, left(return_message,120) as msg, start_time from cron.job_run_details order by start_time desc limit 3" | jq -c '.[]'
+
+      - name: Demo poster (poster.design through the cron worker)
+        if: ${{ inputs.demo_poster }}
+        run: |
+          prog=$(/tmp/sql.sh "select id from public.programs where is_demo order by (status = 'open') desc, created_at limit 1" | jq -r '.[0].id // empty')
+          [ -n "$prog" ] || { echo "no demo program"; exit 1; }
+          po=$(/tmp/sql.sh "with p as (insert into public.posters (program_id, wishes, is_demo) values ('$prog', 'bright, friendly, for university students', true) returning id)
+            , j as (insert into public.jobs (kind, payload) select 'poster.design', jsonb_build_object('poster_id', p.id, 'program_id', '$prog', 'is_demo', true) from p)
+            select id from p" | jq -r '.[0].id')
+          echo "poster $po for program $prog"
+          for i in $(seq 1 24); do
+            sleep 30
+            st=$(/tmp/sql.sh "select status, step, tries, headline_in_html from public.posters where id = '$po'" | jq -c '.[0]')
+            echo "$(date -u +%H:%M:%S) $st"
+            case "$st" in *'"ready"'*|*'"failed"'*) break;; esac
+          done
+          /tmp/sql.sh "select brief, drafts, image_url, image_model, qa, error from public.posters where id = '$po'" | jq '.[0]'
+          /tmp/sql.sh "select layers -> 'formats' -> 'square' as square from public.posters where id = '$po'" | jq -c '.[0].square[] | {role, text, color, size}'
+          /tmp/sql.sh "select agent, status, left(coalesce(note,''),300) as note from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 8" | jq -c '.[]'
