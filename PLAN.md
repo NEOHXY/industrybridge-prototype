@@ -411,13 +411,13 @@ Rule for every feature: **MCP reads, registered actions write** (the runtime ask
 
 **Constraints:** about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so `llm()` runs at most 3 at a time. Poster images: see the poster pipeline below. Facts such as dates, prizes and sponsor names must come from `search_library` or the organiser, never invented; a draft is never published without the organiser's action. The `sponsor-scout` peer part waits for Phase 2. Week 1 (about 1.5 days).
 
-**Poster pipeline (part of 8.7.4): five agents**
+**Poster pipeline (part of 8.7.4): designed templates + code-drawn backgrounds** (changed 12 Dec 2026: AI-drawn headlines kept failing QA, and celine found the AI backgrounds ugly, so templates and code backgrounds are the default)
 
-1. **art\_director** reads the program and the organiser's wishes; outputs a design brief: layout, palette (from sponsor brand colours), style, image prompt, and which words the image model draws (headline and tagline, at most 4–5 English words) versus which go in as HTML (dates, prize, link, sponsor names). Model: `ib:design`.
-2. **title\_artist** draws background and headline together: 3 drafts with FLUX.2 klein 4B; after QA passes, the chosen draft is re-rendered as the final with Leonardo Phoenix 1.0. Chinese headlines use Qwen-Image if a ModelScope account is available, otherwise HTML.
-3. **decorator** adds SVG icons and shapes (Lucide/Tabler, open licence). Sponsor logos are only the uploaded originals, never generated.
-4. **typesetter** sets the small text in HTML: colours and font picked to match the image (Google Fonts, free licence), auto-fit sizes, safe area, contrast backing when needed.
-5. **qa\_reviewer** renders the poster to PNG in the browser, then: code checks (contrast WCAG 4.5:1, nothing outside the frame, every fact equals the database); a vision model (`ib:public-bulk` vision: Gemini flash-lite, fallback Cloudflare Llama vision) reads the drawn words and compares them letter by letter with the brief, and flags stray garbled text, text over the main subject or unsafe content. A failure goes back to the agent at fault (new seed, new backing, new layout); at most 3 tries, then the headline falls back to HTML. The organiser approves the final.
+1. **art\_director** reads the program and the organiser's wishes; outputs a brief: headline, tagline, kicker, palette (from sponsor brand colours), one of 5 templates, the scene and up to 4 icons. Model: `ib:design`.
+2. **background** gives 3 code-drawn backgrounds that suit the template, from `poster/backgrounds.js` (aurora glow, Bauhaus shapes, contour lines, isometric blocks, halftone dots, songket weave, layered waves): instant, palette-matched, never any stray text, no image quota. Only if the organiser asks (`request_ai_backgrounds`, once per poster) does FLUX.2 klein also draw text-free scene backgrounds in the template's style.
+3. **qa\_reviewer** (vision, `ib:vision`) rejects any AI background with drawn text, letter-like marks or unsafe content; a rejected one is redrawn with a stricter prompt, at most 6 draws.
+4. **The organiser** picks one background and one template in `poster/preview.html` (`choose_poster`). The 5 templates (Swiss grid, Editorial, Risograph, Bold block, Songket modern) are in `poster/templates.js`. Every word is real HTML text: always spelt right, editable, facts straight from the database, auto-fitted, WCAG contrast, checked in the browser for clipping before export.
+5. **final**: an AI pick is re-rendered by Leonardo Phoenix 1.0 (same prompt and seed) and checked again; if it fails, the draft is kept. Then the organiser approves (`approve_poster`).
 
 One set of layers exports to IG square, story and A4 sizes, and the HTML text stays editable.
 
@@ -457,38 +457,54 @@ Every LLM call goes through one router: the `llm()` helper in Edge Functions, wh
 
 **Two rules decide the mapping**
 
-- **Privacy first:** the free tiers of Gemini and Mistral may use our data for training, so company problems, proposals, offers and personal data go only to providers that do not train on API data (Groq, Cloudflare Workers AI, ILMU). Public data (events, library, public expert profiles) may go anywhere.
+- **Privacy first:** the free tiers of Gemini and OpenRouter may use our data for training, so company problems, proposals, offers and personal data go only to providers that do not train on API data (Groq, Cloudflare Workers AI, ILMU). Public data (events, library, public expert profiles) may go anywhere.
 - **Quota fits volume:** bulk jobs go to the biggest quotas, many-turn chats to the fastest models, and ILMU's fixed 1M tokens only to visible Malaysian-language work.
 
-**Providers** (free-tier numbers as of Dec 2026; re-check every one in Phase 0)
+**Providers** (free-tier numbers as of Dec 2026; model ids checked live on Dec 12, see the test results below)
 
 | Provider | Models | Free limit (approx.) | Trains on data |
 | --- | --- | --- | --- |
-| Groq | gpt-oss-120b, gpt-oss-20b, qwen3.8-27b, prompt-guard-2, gpt-oss-safeguard-20b | 30 RPM, 1,000 req and 200K tokens a day per model; prompt-guard 14,400 a day. Reported cut to 10 RPM / 100 a day from Dec 14 | no |
-| Google Gemini | flash-lite, flash, gemini-embedding-001, Search grounding | flash-lite 15 RPM, flash 5 RPM; per project; resets 16:00 MYT | yes (free tier) |
-| Cloudflare Workers AI | Llama and other open models, image models FLUX.2 klein 4B (about 96 free images a day), Leonardo Phoenix 1.0 (best text, about 4 a day), FLUX.1 schnell (about 170 a day); neurons shared by all models, reset 08:00 MYT | 10K neurons a day; account already exists | no |
+| Groq | gpt-oss-120b, gpt-oss-20b, qwen/qwen3.8-27b, prompt-guard-2, gpt-oss-safeguard-20b | 30 RPM, 1,000 req and 200K tokens a day per model; prompt-guard 14,400 a day. Reported cut to 10 RPM / 100 a day from Dec 14 | no |
+| Google Gemini | gemini-3.5-flash-lite, gemini-3.5-flash, gemini-embedding-001, Search grounding (the 2.5 models are closed to new keys) | flash-lite 15 RPM, flash 5 RPM; per project; resets 16:00 MYT | yes (free tier) |
+| Cloudflare Workers AI | llama-3.3-70b-instruct-fp8-fast, glm-4.7-flash, gemma-sea-lion-v4-27b-it (Southeast Asian languages incl. Malay) and other open models, image models FLUX.2 klein 4B (about 96 free images a day), Leonardo Phoenix 1.0 (best text, about 4 a day), FLUX.1 schnell (about 170 a day); neurons shared by all models, reset 08:00 MYT | 10K neurons a day; account already exists | no |
 | ILMU (YTL) | ILMU | 1M tokens (celine's credit); OpenAI-compatible at api.ilmu.ai/v1; models ilmu-v3.1, ilmu-mini-v3.3 (cheap), bge-m3 embeddings, bge-reranker, web search; runs in Malaysia | no, unless we opt in (confirm on docs.ilmu.ai) |
-| Mistral | Mistral Small / Medium | about 1 request a second | yes (free tier) |
-| OpenRouter | `:free` models (DeepSeek, Qwen, …) | 20 RPM, 50 a day | depends on provider |
+| Mistral | not used: the account has no free API plan (402 "needs a subscription"; Le Chat's free plan does not cover the API) | — | — |
+| OpenRouter | `:free` models: google/gemma-4-31b-it:free (DeepSeek is no longer free) | 20 RPM, 50 a day | treated as yes |
 | NVIDIA NIM | open LLMs, nemotron embed | up to 40 RPM; phone verification | no |
 | Cerebras | — | no permanent free tier ($5, 30 days): not used, optional during build week only | — |
+
+**Test results (llm-ping from the Edge Function, Dec 12 2026)**
+
+Every model in the router was called once from Supabase. After the fixes below, the router only uses ids that each provider lists today. Re-run any time: Actions → "Supabase setup" → only\_ping, body `{"all":true,"list":true}`.
+
+| Provider | Result on Dec 12 | Fix |
+| --- | --- | --- |
+| Groq | gpt-oss-120b OK (1.9 s), gpt-oss-20b OK (1.3 s); qwen3-32b gone | use qwen/qwen3.8-27b |
+| Gemini | 2.5 flash and flash-lite: 404, closed to new users; gemini-embedding-001 OK (768 dims) | use gemini-3.5-flash and gemini-3.5-flash-lite |
+| Cloudflare | Llama 3.3 70B OK (1.6 s); Llama 3.1 8B retired May 30 (410) | glm-4.7-flash as the small model; SEA-LION v4 added for Malay |
+| ILMU | ilmu-v3.1 OK (2.5 s), ilmu-mini-v3.3 OK (2.2 s), bge-m3 OK (1024 dims) | — |
+| Mistral | 402, no free API plan on the account | dropped from every chain |
+| OpenRouter | deepseek-chat-v3 `:free` gone (404) | google/gemma-4-31b-it:free |
+| Brevo | stats read OK (200) | — |
+
+Jobs worker: pg\_cron runs it every minute (first run succeeded); the embed.experts job filled 11 expert vectors with gemini-embedding-001.
 
 **Job classes, assignments and fallback chains**
 
 | Job class | Jobs | Primary | Fallback 1 | Fallback 2 | Last resort |
 | --- | --- | --- | --- | --- | --- |
 | `ib:confidential` | scoper + router brief, matchmaker re-rank, proposal\_analyst, messenger invites, procurement agent, jury chair | Groq gpt-oss-120b | Cloudflare large Llama | ILMU v3.1 | queue and retry; never a training provider |
-| `ib:fast` | concierge, personal-agent negotiation turns, team\_builder reasons, coach | Groq gpt-oss-20b | Groq qwen3.8-27b | Cloudflare small Llama | queue and retry |
-| `ib:public-bulk` | Event Scout extraction (English), newsletter, organiser outreach, poster copy, sponsor report | Gemini flash-lite | Mistral Small | Groq gpt-oss-20b | OpenRouter `:free` |
-| `ib:malaysia` | Event Scout for Malay / mixed-language posts, BM versions of megaphone, newsletter, invites, outreach; funding-scheme check | ILMU | Gemini flash | Groq gpt-oss-120b | keep English only |
-| `ib:design` | one sentence → hackathon (program\_designer), rubric writer | Gemini flash | Groq gpt-oss-120b | Mistral Medium | Gemini flash-lite |
+| `ib:fast` | concierge, personal-agent negotiation turns, team\_builder reasons, coach | Groq gpt-oss-20b | Groq qwen3.8-27b | Cloudflare glm-4.7-flash | queue and retry |
+| `ib:public-bulk` | Event Scout extraction (English), newsletter, organiser outreach, poster copy, sponsor report | Gemini 3.5 flash-lite | Groq gpt-oss-20b | OpenRouter Gemma 4 31B `:free` | Cloudflare glm-4.7-flash |
+| `ib:malaysia` | Event Scout for Malay / mixed-language posts, BM versions of megaphone, newsletter, invites, outreach; funding-scheme check | ILMU mini | Cloudflare SEA-LION v4 | Gemini 3.5 flash, then Groq gpt-oss-120b | keep English only |
+| `ib:design` | one sentence → hackathon (program\_designer), rubric writer | Gemini 3.5 flash | Groq gpt-oss-120b | Gemini 3.5 flash-lite | Cloudflare Llama 3.3 70B |
 | `ib:search` | Vendor Scout, `search_companies_web` (anonymised keywords only) | Gemini flash-lite + Search | Gemini flash + Search | — | ILMU web search, then the verified partners list only; never invented names |
 | `ib:embed` | experts, programs, library, briefs | gemini-embedding-001 | ILMU bge-m3 (multilingual, good for Malay; separate column, own index) | — | keyword scoring (the old 0.35 keyword part) |
 | `ib:guard` | screen every incoming message for prompt injection; check outbound invites | Groq prompt-guard-2-86m (+ gpt-oss-safeguard for outbound) | prompt-guard-2-22m | — | code rules only; outbound held for a human when unsure |
 | `ib:image` | poster image | Cloudflare FLUX.2 klein 4B drafts (headline drawn in), Leonardo Phoenix 1.0 for the final | — | — | FLUX.1 schnell (cheapest), Qwen-Image via ModelScope (Chinese), Hugging Face, Pollinations; headline in HTML after 3 failed QA tries |
-| `ib:redteam` | auditor attacks (own test data only) | Mistral | OpenRouter `:free` | Groq qwen3.8-27b | skip run, report |
+| `ib:redteam` | auditor attacks (own test data only) | OpenRouter Gemma 4 31B `:free` | Groq qwen3.8-27b | Cloudflare Llama 3.3 70B | skip run, report |
 
-**Jury panel (8.7.3): one provider per judge**, so disagreement is real: sponsor = Gemini flash, technical = Groq qwen3.8-27b, UX = Cloudflare Llama, social impact = Mistral, local relevance = ILMU, chair = Groq gpt-oss-120b. If a judge's provider fails, that judge moves to the next free provider and is marked "substitute model" on the score card.
+**Jury panel (8.7.3): one provider per judge**, so disagreement is real: sponsor = Gemini 3.5 flash, technical = Groq qwen3.8-27b, UX = Cloudflare Llama 3.3 70B, social impact = OpenRouter Gemma 4 31B, local relevance = ILMU v3.1, chair = Groq gpt-oss-120b. Gemini and OpenRouter judges see public submissions only; for a private one they move to a non-training substitute (celine, Dec 11). If a judge's provider fails, that judge moves to the next free provider and is marked "substitute model" on the score card.
 
 **How the router falls back**
 

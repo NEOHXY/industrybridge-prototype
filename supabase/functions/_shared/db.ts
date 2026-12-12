@@ -30,3 +30,24 @@ export function restDb(url: string, key: string, f: typeof fetch = fetch): Db {
     async rpc(fn, args = {}) { return await (await call(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args) })).json(); },
   };
 }
+
+/** Supabase Storage upload (service role); returns the public URL (bucket must be public). */
+export function restStorage(url: string, key: string, f: typeof fetch = fetch) {
+  return {
+    async upload(bucket: string, path: string, bytes: Uint8Array, mime: string): Promise<string> {
+      const res = await f(`${url}/storage/v1/object/${bucket}/${path}`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": mime, "x-upsert": "true" },
+        body: bytes as BodyInit,
+      });
+      if (!res.ok) throw new Error(`storage ${bucket}/${path}: ${res.status} ${await res.text()}`);
+      return `${url}/storage/v1/object/public/${bucket}/${path}`;
+    },
+    async read(fileUrl: string, mime = "image/png") {
+      const res = await f(fileUrl);
+      if (!res.ok) throw new Error(`storage read ${fileUrl}: ${res.status}`);
+      const type = res.headers.get("content-type") ?? "";
+      return { bytes: new Uint8Array(await res.arrayBuffer()), mime: type.startsWith("image/") ? type : mime };
+    },
+  };
+}

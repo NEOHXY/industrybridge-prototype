@@ -4,7 +4,8 @@ import { createLlm } from "../_shared/llm/router.ts";
 import { SupabaseStore } from "../_shared/llm/store.ts";
 import { runWorker, SupabaseJobsStore } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
-import { restDb } from "../_shared/db.ts";
+import { restDb, restStorage } from "../_shared/db.ts";
+import { createImage } from "../_shared/llm/image.ts";
 
 Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -13,8 +14,11 @@ Deno.serve(async (req) => {
   if (!secret || req.headers.get("x-worker-secret") !== secret) {
     return new Response("forbidden", { status: 403 });
   }
-  const llm = createLlm({ store: new SupabaseStore(url, key), env: (n) => Deno.env.get(n) });
+  const store = new SupabaseStore(url, key);
+  const env = (n: string) => Deno.env.get(n);
+  const llm = createLlm({ store, env });
   const db = restDb(url, key);
-  const results = await runWorker({ jobs: new SupabaseJobsStore(url, key), llm, agents: AGENTS, db });
+  const image = createImage({ store, env });
+  const results = await runWorker({ jobs: new SupabaseJobsStore(url, key), llm, agents: AGENTS, db, image, storage: restStorage(url, key) });
   return Response.json({ ran: results.length, results });
 });

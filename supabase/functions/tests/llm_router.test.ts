@@ -32,7 +32,7 @@ Deno.test("forced 429 falls back to the next model and both attempts are logged"
   const store = new MemoryStore();
   const llm = createLlm({ store, env: (k) => ALL_KEYS[k], fetch: mockFetch({ "openai/gpt-oss-20b": [429] }) });
   const r = await llm({ jobClass: "ib:fast", prompt: "hi", schema, ctx: { agentRunId: "run1" } });
-  assertEquals(r.model, "qwen/qwen3-32b");
+  assertEquals(r.model, "qwen/qwen3.8-27b");
   assert(r.fallback);
   assertEquals(store.calls.length, 2);
   assertEquals(store.calls[0].status, 429);
@@ -46,7 +46,7 @@ Deno.test("5xx and timeout also fall back", async () => {
   const store = new MemoryStore();
   const llm = createLlm({
     store, env: (k) => ALL_KEYS[k], timeoutMs: 50,
-    fetch: mockFetch({ "openai/gpt-oss-20b": [503], "qwen/qwen3-32b": ["hang"] }),
+    fetch: mockFetch({ "openai/gpt-oss-20b": [503], "qwen/qwen3.8-27b": ["hang"] }),
   });
   const r = await llm({ jobClass: "ib:fast", prompt: "hi" });
   assertEquals(r.provider, "cloudflare");
@@ -58,7 +58,7 @@ Deno.test("confidential work never reaches a provider that trains on data", asyn
   const store = new MemoryStore();
   const seen: any[] = [];
   const llm = createLlm({ store, env: (k) => ALL_KEYS[k], fetch: mockFetch({}, seen) });
-  // ib:design starts with Gemini; confidential flag must skip Gemini + Mistral
+  // ib:design starts with Gemini; confidential flag must skip Gemini + OpenRouter
   const r = await llm({ jobClass: "ib:design", prompt: "company brief", confidential: true });
   assertEquals(r.provider, "groq");
   assert(!seen.some((s) => /googleapis|mistral|openrouter/.test(s.url)));
@@ -86,7 +86,7 @@ Deno.test("invalid JSON gets one repair try on the same model", async () => {
 Deno.test("invalid JSON twice moves to the next model", async () => {
   const llm = createLlm({ store: new MemoryStore(), env: (k) => ALL_KEYS[k], fetch: mockFetch({ "openai/gpt-oss-20b": ['{"nope":1}'] }) });
   const r = await llm({ jobClass: "ib:fast", prompt: "hi", schema });
-  assertEquals(r.model, "qwen/qwen3-32b");
+  assertEquals(r.model, "qwen/qwen3.8-27b");
 });
 
 Deno.test("a model with 3 failures in a row is skipped for 10 minutes", async () => {
@@ -109,14 +109,14 @@ Deno.test("near the minute limit the model is skipped before it fails", async ()
   }
   const r = await llm({ jobClass: "ib:fast", prompt: "hi" });
   assertEquals(r.attempts[0].reason, "near minute limit");
-  assertEquals(r.model, "qwen/qwen3-32b");
+  assertEquals(r.model, "qwen/qwen3.8-27b");
 });
 
 Deno.test("every model skipped for limits gives quota_wait, not a failure", async () => {
   const store = new MemoryStore();
   const llm = createLlm({ store, env: (k) => ALL_KEYS[k], fetch: mockFetch({}) });
-  for (const [provider, model] of [["ilmu", "ilmu-mini-v3.3"], ["gemini", "gemini-2.5-flash"], ["groq", "openai/gpt-oss-120b"]]) {
-    for (let i = 0; i < 30; i++) await store.logCall({ job_class: "x", provider, model, ms: 1, cached: false, fallback: false, attempt: 1, status: 200 });
+  for (const [provider, model] of [["ilmu", "ilmu-mini-v3.3"], ["cloudflare", "@cf/aisingapore/gemma-sea-lion-v4-27b-it"], ["gemini", "gemini-3.5-flash"], ["groq", "openai/gpt-oss-120b"]]) {
+    for (let i = 0; i < 60; i++) await store.logCall({ job_class: "x", provider, model, ms: 1, cached: false, fallback: false, attempt: 1, status: 200 });
   }
   const e = await assertRejects(() => llm({ jobClass: "ib:malaysia", prompt: "hai" }), LlmError);
   assertEquals(e.code, "quota_wait");
@@ -128,7 +128,7 @@ Deno.test("ILMU budget guard: daily 30K tokens and 80% of the 1M credit", async 
   await store.logCall({ job_class: "ib:malaysia", provider: "ilmu", model: "ilmu-mini-v3.3", tokens_in: 20000, tokens_out: 10000, ms: 1, cached: false, fallback: false, attempt: 1, status: 200 });
   let r = await llm({ jobClass: "ib:malaysia", prompt: "hai" });
   assertEquals(r.attempts[0].reason, "ILMU daily budget used");
-  assertEquals(r.provider, "gemini");
+  assertEquals(r.provider, "cloudflare"); // SEA-LION, the non-training Malay backup
 
   const old = new MemoryStore();
   await old.logCall({ job_class: "ib:malaysia", provider: "ilmu", model: "ilmu-v3.1", tokens_in: 800000, tokens_out: 0, ms: 1, cached: false, fallback: false, attempt: 1, status: 200, created_at: "2026-01-01T00:00:00Z" });

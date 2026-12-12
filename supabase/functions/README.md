@@ -9,6 +9,10 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `_shared/llm/store.ts` | `SupabaseStore` (ai_calls, ai_cache over PostgREST) and `MemoryStore` for tests |
 | `_shared/agents/framework.ts` | `runWorker()`: claim jobs → run agent → `agent_runs`; retries with backoff (3 attempts); "waiting for quota" requeues without using an attempt |
 | `_shared/agents/registry.ts` | job kind → agent. Only `dummy.echo` for now; #15 / #16 add the real agents |
+| `_shared/agents/jury.ts` | `jury.panel` job (#16): 5 judges score alone, debate once, chair writes consensus + dissent; consensus saved in `scores` (source `ai`, advisory), full record in `ai_jury_reviews`. Organiser starts it with `select request_jury('<submission id>')`. Private submissions (`is_public = false`, the default) never go to Gemini/OpenRouter |
+| `_shared/agents/program_designer.ts` | `program.design` job (#16): one line → plan, milestones, rubric, poster copy, outreach EN + BM, saved to `ai_plans.draft` part by part; past Malaysian hackathons from `hackathon_library` for grounding; invented amounts/dates flagged in `draft.warnings`. Organiser: `select request_program_design('…')`, then `select create_program_from_plan('<plan id>')` makes a draft program (dates and prize left empty) |
+| `_shared/agents/poster.ts` | `poster.design` job (#16, plan 8.7.4): art_director brief (headline, palette, one of 5 templates, scene) → 3 code-drawn backgrounds (`poster/backgrounds.js` styles) → status `ready`, step `pick`, with `layers.facts` from the database. Optional `request_ai_backgrounds(id)`: FLUX.2 klein text-free scenes, vision QA rejects drawn text (max 6 draws). Organiser picks in `poster/preview.html?poster=<id>` (`choose_poster(id, draft, template)`; an AI pick gets a Phoenix final), then `approve_poster(id)`. All words are HTML from `poster/templates.js`. Images in the public Storage bucket `posters` |
+| `_shared/llm/image.ts` | `image({quality:"draft"|"final"})` on Cloudflare Workers AI; Phoenix capped at 3 a day; logged to `ai_calls` as `ib:image` |
 | `jobs-worker/` | Edge Function pg_cron calls every minute |
 | `llm-ping/` | one test call per provider, both embedding models, and a Brevo key check (the #4 test) |
 | `_shared/agents/embed_experts.ts` | `embed.experts` job (#11): embeds new or changed experts through `llm.embed` (ib:embed: Gemini 768 → ILMU bge-m3 1024 in `embedding_bge`) |
@@ -47,6 +51,6 @@ Try it: `insert into jobs (kind, payload) values ('dummy.echo', '{"text":"hello"
 ## Tests (no keys, no network)
 
 ```sh
-deno test supabase/functions/tests/                 # router + worker, fetch mocked (27 tests)
+deno test supabase/functions/tests/                 # router + worker, fetch mocked (36 tests)
 cd supabase/tests && node llm_router_sql.test.mjs ../migrations   # claim_jobs, ai_calls, ai_cache
 ```

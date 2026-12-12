@@ -11,13 +11,16 @@ import {
 import type { RouterStore } from "./store.ts";
 import { extractJson, Schema, validate } from "./validate.ts";
 
-export type Msg = { role: "system" | "user" | "assistant"; content: string };
+export type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type Msg = { role: "system" | "user" | "assistant"; content: string | Part[] };
 
 export interface LlmRequest {
   jobClass: JobClass;
   prompt?: string;
   system?: string;
   messages?: Msg[];
+  /** Image URLs or data: URLs sent with the prompt (vision models, job class ib:vision). */
+  images?: string[];
   /** When set, the reply must be JSON matching it; `json` is returned parsed. */
   schema?: Schema;
   /** Forces the confidential rule on any job class. */
@@ -26,6 +29,8 @@ export interface LlmRequest {
   maxTokens?: number;
   /** Replaces the class chain, e.g. one jury judge's model plus substitutes. */
   models?: ModelRef[];
+  /** Per-call timeout (ms); vision calls need longer than the 20 s default. */
+  timeoutMs?: number;
   /** Cache the answer: true = keep forever (demo runs), or a TTL in ms. */
   cache?: boolean | number;
   ctx?: { agentRunId?: string | null; jobId?: string | null; agent?: string | null };
@@ -155,7 +160,8 @@ export function createLlm(rawDeps: RouterDeps) {
     if (req.schema && p.jsonMode) body.response_format = { type: "json_object" };
 
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    const limit = req.timeoutMs ?? timeoutMs;
+    const timer = setTimeout(() => ctl.abort(), limit);
     const t0 = now();
     try {
       const res = await gate.run(() => f(`${base}/chat/completions`, {
@@ -178,7 +184,7 @@ export function createLlm(rawDeps: RouterDeps) {
       };
     } catch (e) {
       const aborted = (e as Error)?.name === "AbortError";
-      return { ok: false as const, status: 0, ms: now() - t0, error: aborted ? `timeout ${timeoutMs}ms` : `network: ${(e as Error).message}` };
+      return { ok: false as const, status: 0, ms: now() - t0, error: aborted ? `timeout ${limit}ms` : `network: ${(e as Error).message}` };
     } finally {
       clearTimeout(timer);
     }
@@ -264,8 +270,15 @@ export function createLlm(rawDeps: RouterDeps) {
     const messages: Msg[] = [
       ...(req.system ? [{ role: "system" as const, content: req.system }] : []),
       ...(req.messages ?? []),
-      ...(req.prompt ? [{ role: "user" as const, content: req.prompt }] : []),
+      ...(req.prompt ? [{ role: "user" as const, content: req.prompt as Msg["content"] }] : []),
     ];
+    if (req.images?.length) {
+      const last = messages.findLastIndex((m) => m.role === "user");
+      const text = last >= 0 && typeof messages[last].content === "string" ? messages[last].content as string : "";
+      const parts: Part[] = [{ type: "text", text }, ...req.images.map((url) => ({ type: "image_url" as const, image_url: { url } }))];
+      if (last >= 0) messages[last] = { role: "user", content: parts };
+      else messages.push({ role: "user", content: parts });
+    }
     if (req.schema) {
       messages.unshift({
         role: "system",
@@ -309,7 +322,8 @@ export function createLlm(rawDeps: RouterDeps) {
         if (req.schema) {
           const p = parse(r.text, req.schema);
           if (p.error) {
-            await log({ ...base, error: `invalid JSON: ${p.error}` });
+            const got = r.text ? ` | got: ${r.text.replace(/\s+/g, " ").slice(0, 120)}` : " | got: (empty reply)";
+            await log({ ...base, error: `invalid JSON: ${p.error}${got}` });
             attempts.push({ provider: m.provider, model: m.model, outcome: "error", reason: `invalid JSON: ${p.error}`, status: r.status });
             if (repair === 0) {
               msgs = [...messages, { role: "assistant", content: r.text },

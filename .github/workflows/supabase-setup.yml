@@ -1,0 +1,198 @@
+# One-click Supabase setup for the AI router + jobs worker (T0.4 #4, T1.3 #12).
+# Run by hand: Actions > "Supabase setup" > Run workflow. Safe to run again (every step is idempotent).
+# Uses the Management API with the repo secret SUPABASE_ACCESS_TOKEN (same one as "Supabase deploy").
+#  1. applies the listed migrations (SQL Editor equivalent)
+#  2. WORKER_SECRET: kept in Vault (worker_secret) + as an Edge Function secret; generated here, never printed
+#  3. pg_cron job 'jobs-worker' every minute -> jobs-worker function (pg_net, header from Vault)
+#  4. optional: DEMO_INBOX function secret (typed as an input, masked; the repo is public so it is never stored in a file)
+#  5. llm-ping (one call per provider) + queues embed.experts and waits for agent_runs
+name: Supabase setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      migrations:
+        description: "Migration files to apply, comma separated (blank = none)"
+        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql,20261212000900_poster_templates.sql"
+        required: false
+      demo_inbox:
+        description: "DEMO_INBOX address (blank = leave as is)"
+        required: false
+      rotate_worker_secret:
+        description: "Make a new WORKER_SECRET even if Vault already has one"
+        type: boolean
+        default: false
+      only_ping:
+        description: "Skip setup, only run llm-ping"
+        type: boolean
+        default: false
+      demo_poster:
+        description: "Make one poster for a demo program and print each step"
+        type: boolean
+        default: false
+      poster_id:
+        description: "With demo_poster: follow this existing poster instead of making a new one"
+        required: false
+      ping_body:
+        description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
+        default: "{}"
+
+concurrency: supabase-deploy
+
+env:
+  PROJECT_REF: iobdfmahakcpimtktvbv
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      API: https://api.supabase.com/v1/projects/iobdfmahakcpimtktvbv
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Helpers
+        run: |
+          cat > /tmp/sql.sh <<'EOF'
+          #!/usr/bin/env bash
+          # usage: sql.sh "<query>"  or  sql.sh -f file.sql   -> prints the JSON rows; exits 1 on error
+          set -euo pipefail
+          if [ "$1" = "-f" ]; then q=$(cat "$2"); else q="$1"; fi
+          body=$(jq -n --arg q "$q" '{query:$q}')
+          code=$(curl -s -o /tmp/sql.out -w '%{http_code}' -X POST "$API/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
+          if [ "${code:0:1}" != "2" ]; then echo "SQL failed ($code): $(head -c 600 /tmp/sql.out)" >&2; exit 1; fi
+          cat /tmp/sql.out
+          EOF
+          chmod +x /tmp/sql.sh
+
+      - name: Apply migrations
+        if: ${{ !inputs.only_ping }}
+        env:
+          LIST: ${{ inputs.migrations }}
+        run: |
+          IFS=',' read -ra files <<< "$LIST"
+          for f in "${files[@]}"; do
+            f=$(echo "$f" | xargs); [ -z "$f" ] && continue
+            p="supabase/migrations/$f"; [ -f "$p" ] || { echo "missing $p"; exit 1; }
+            echo "apply $f"; /tmp/sql.sh -f "$p" > /dev/null
+          done
+          echo "functions present:"
+          /tmp/sql.sh "select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('claim_jobs','requeue_stuck_jobs','request_jury','request_program_design','create_program_from_plan') order by 1" | jq -r '.[].proname'
+
+      - name: Extensions
+        if: ${{ !inputs.only_ping }}
+        run: |
+          /tmp/sql.sh "create extension if not exists pg_cron; create extension if not exists pg_net;" > /dev/null
+          /tmp/sql.sh "select extname from pg_extension where extname in ('pg_cron','pg_net','supabase_vault','vector') order by 1" | jq -r '.[].extname'
+
+      - name: WORKER_SECRET (Vault + function secret)
+        env:
+          ROTATE: ${{ inputs.rotate_worker_secret }}
+        run: |
+          cur=$(/tmp/sql.sh "select decrypted_secret as s from vault.decrypted_secrets where name='worker_secret'" | jq -r '.[0].s // empty')
+          if [ -n "$cur" ]; then echo "::add-mask::$cur"; fi
+          if [ -z "$cur" ] || [ "$ROTATE" = "true" ]; then
+            s=$(openssl rand -hex 32); echo "::add-mask::$s"
+            /tmp/sql.sh "delete from vault.secrets where name='worker_secret'; select vault.create_secret('$s','worker_secret','jobs-worker auth (x-worker-secret)');" > /dev/null
+            echo "new WORKER_SECRET stored in Vault"
+          else
+            s="$cur"; echo "Vault already has worker_secret: keep it"
+          fi
+          body=$(jq -n --arg v "$s" '[{name:"WORKER_SECRET",value:$v}]')
+          code=$(curl -s -o /tmp/sec.out -w '%{http_code}' -X POST "$API/secrets" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "function secret WORKER_SECRET: HTTP $code"; [ "${code:0:1}" = "2" ] || { head -c 400 /tmp/sec.out; exit 1; }
+          echo "WS=$s" >> "$GITHUB_ENV"
+
+      - name: DEMO_INBOX
+        if: ${{ inputs.demo_inbox != '' && !inputs.only_ping }}
+        env:
+          INBOX: ${{ inputs.demo_inbox }}
+        run: |
+          echo "::add-mask::$INBOX"
+          body=$(jq -n --arg v "$INBOX" '[{name:"DEMO_INBOX",value:$v}]')
+          code=$(curl -s -o /tmp/sec.out -w '%{http_code}' -X POST "$API/secrets" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "function secret DEMO_INBOX: HTTP $code"; [ "${code:0:1}" = "2" ] || { head -c 400 /tmp/sec.out; exit 1; }
+
+      - name: Function secrets present (names only)
+        if: ${{ !inputs.only_ping }}
+        run: |
+          curl -s "$API/secrets" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.[].name' | sort | tr '\n' ' '; echo
+
+      - name: Cron job 'jobs-worker' (every minute)
+        if: ${{ !inputs.only_ping }}
+        run: |
+          /tmp/sql.sh "select cron.unschedule(jobid) from cron.job where jobname='jobs-worker';" > /dev/null
+          /tmp/sql.sh "select cron.schedule('jobs-worker', '* * * * *', \$cron\$
+            select net.http_post(
+              url := 'https://$PROJECT_REF.supabase.co/functions/v1/jobs-worker',
+              headers := jsonb_build_object('Content-Type','application/json',
+                'x-worker-secret', (select decrypted_secret from vault.decrypted_secrets where name='worker_secret')),
+              body := '{}'::jsonb,
+              timeout_milliseconds := 55000);
+          \$cron\$);" > /dev/null
+          /tmp/sql.sh "select jobname, schedule, active from cron.job" | jq -c '.[]'
+
+      - name: llm-ping (every provider)
+        env:
+          PING_BODY: ${{ inputs.ping_body }}
+        run: |
+          sleep 15   # secrets reach running functions after a short delay
+          code=$(curl -s -o ping.json -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/llm-ping" -H "x-worker-secret: $WS" -H "Content-Type: application/json" -d "${PING_BODY:-{\}}")
+          echo "llm-ping HTTP $code"; [ "$code" = "200" ] || { head -c 400 ping.json; exit 1; }
+          jq -r '.[] | select(.list) | "MODELS \(.provider): \(.list | if type=="array" then join(", ") else . end)"' ping.json
+          jq -r '.[] | select(.list|not) | [(if .ok then "OK  " else "FAIL" end), .provider, (.model // ""), ((.ms // "")|tostring), ((.dims // "")|tostring), ((.status // "")|tostring), ((.reply // "")|tostring), ((.why // "")|tostring|.[0:300])] | join("  ")' ping.json
+
+      - name: embed.experts through the cron worker
+        if: ${{ !inputs.only_ping }}
+        run: |
+          /tmp/sql.sh "insert into public.jobs (kind, payload) select 'embed.experts', '{}'::jsonb where not exists (select 1 from public.jobs where kind='embed.experts' and status in ('queued','running'));" > /dev/null
+          for i in $(seq 1 12); do
+            sleep 30
+            st=$(/tmp/sql.sh "select status, attempts, left(coalesce(error,''),200) as error from public.jobs where kind='embed.experts' order by created_at desc limit 1" | jq -c '.[0]')
+            echo "$(date -u +%H:%M:%S) job $st"
+            case "$st" in *'"done"'*|*'"failed"'*) break;; esac
+          done
+          echo "agent_runs (latest 5):"
+          /tmp/sql.sh "select agent, status, left(coalesce(note,''),200) as note, started_at, finished_at from public.agent_runs order by started_at desc limit 5" | jq -c '.[]'
+          echo "expert_embeddings:"
+          /tmp/sql.sh "select model, count(*) as n, count(embedding) as gemini_768, count(embedding_bge) as bge_1024 from public.expert_embeddings group by model" | jq -c '.[]'
+          echo "cron runs (latest 3):"
+          /tmp/sql.sh "select status, left(return_message,120) as msg, start_time from cron.job_run_details order by start_time desc limit 3" | jq -c '.[]'
+
+      - name: Demo poster (poster.design through the cron worker)
+        if: ${{ inputs.demo_poster }}
+        env:
+          PO: ${{ inputs.poster_id }}
+        run: |
+          echo "agent runs (poster_designer, latest 6):"
+          /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 6" | jq -c '.[]'
+          /tmp/sql.sh "select status, attempts, left(coalesce(error,''),400) as error, run_after from public.jobs where kind = 'poster.design' order by created_at desc limit 4" | jq -c '.[]'
+          echo "ai_calls ib:vision / ib:image (latest 10):"
+          /tmp/sql.sh "select job_class, model, status, ms, left(coalesce(error,''),300) as error, created_at from public.ai_calls where job_class in ('ib:vision','ib:image') order by created_at desc limit 10" | jq -c '.[]'
+          if [ -n "$PO" ]; then po="$PO"; else
+          prog=$(/tmp/sql.sh "select id from public.programs where is_demo order by (status = 'open') desc, created_at limit 1" | jq -r '.[0].id // empty')
+          [ -n "$prog" ] || { echo "no demo program"; exit 1; }
+          po=$(/tmp/sql.sh "with p as (insert into public.posters (program_id, wishes, is_demo) values ('$prog', 'bright, friendly, for university students', true) returning id)
+            , j as (insert into public.jobs (kind, payload) select 'poster.design', jsonb_build_object('poster_id', p.id, 'program_id', '$prog', 'is_demo', true) from p)
+            select id from p" | jq -r '.[0].id')
+          echo "poster $po for program $prog"
+          fi
+          wait_poster() { for i in $(seq 1 24); do
+            sleep 30
+            st=$(/tmp/sql.sh "select status, step, tries, chosen, template from public.posters where id = '$po'" | jq -c '.[0]')
+            echo "$(date -u +%H:%M:%S) $st"
+            case "$st" in *'"failed"'*|*'"done"'*|*'"pick"'*) break;; esac
+          done; }
+          wait_poster
+          # The demo stands in for the organiser: it picks the first code background with the art director's
+          # template and approves, so the poster is public and the preview link works without signing in.
+          /tmp/sql.sh "update public.posters set chosen = 0, image_model = 'code:' || (drafts -> 0 ->> 'style'), step = 'done', status = 'approved'
+            where id = '$po' and step = 'pick' and drafts -> 0 ->> 'kind' = 'code'" > /dev/null
+          /tmp/sql.sh "select brief, drafts, chosen, template, image_url, image_model, qa, error from public.posters where id = '$po'" | jq '.[0]'
+          /tmp/sql.sh "select layers -> 'facts' as facts from public.posters where id = '$po'" | jq -c '.[0].facts'
+          echo "preview: https://industrybridge.netlify.app/poster/preview.html?poster=$po"
+          /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 8" | jq -c '.[]'
