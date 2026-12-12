@@ -39,7 +39,10 @@ async function brief(ctx: AgentContext, id: string) {
   const [b] = await ctx.db.select("challenge_briefs", `challenge_id=eq.${id}&select=*`);
   return b ?? null;
 }
-const log = (ctx: AgentContext, ch: string, agent: string, note: string) => ctx.db.rpc("bridge_log", { p_ch: ch, p_agent: agent, p_note: note });
+/** The live feed line; a feed failure never fails the step after its work is saved. */
+async function log(ctx: AgentContext, ch: string, agent: string, note: string) {
+  try { await ctx.db.rpc("bridge_log", { p_ch: ch, p_agent: agent, p_note: note }); } catch (e) { console.error("bridge_log", (e as Error).message); }
+}
 async function site(ctx: AgentContext) {
   const [s] = await ctx.db.select("app_settings", "key=eq.site_url&select=value");
   const v = s?.value ?? "https://neohxy.github.io/industrybridge-prototype/";
@@ -183,10 +186,15 @@ export const matchmaker: AgentDef = {
       const e = await ctx.embed({ texts: [query], confidential: true });
       vec = { column: e.column, v: `[${e.vectors[0].join(",")}]` };
     } catch { vec = null; }
-    const experts: any[] = await ctx.db.rpc("mcp_search_experts", {
-      p_query: keywords, p_limit: 20,
-      ...(vec?.column === "embedding" ? { p_vec: vec.v } : vec?.column === "embedding_bge" ? { p_vec_bge: vec.v } : {}),
-    }) ?? [];
+    let experts: any[] = vec ? await ctx.db.rpc("mcp_search_experts", {
+      p_query: keywords, p_limit: 20, ...(vec.column === "embedding_bge" ? { p_vec_bge: vec.v } : { p_vec: vec.v }),
+    }) ?? [] : [];
+    // Experts without an embedding in that model's column are invisible to the vector search: add keyword matches.
+    if (experts.length < 10) {
+      const byWords: any[] = await ctx.db.rpc("mcp_search_experts", { p_query: keywords, p_limit: 20 }) ?? [];
+      const seenIds = new Set(experts.map((e) => e.id));
+      experts = experts.concat(byWords.filter((e) => !seenIds.has(e.id)));
+    }
     const partners: any[] = (await ctx.db.rpc("mcp_search_partners", { p_query: keywords, p_limit: 10 }) ?? []).filter((p: any) => (p.hits ?? 0) > 0);
 
     // facts from the database for the evidence line and the caps
@@ -261,7 +269,8 @@ export const matchmaker: AgentDef = {
     if (rows.length) await ctx.db.insert("candidates", rows);
     const nE = rows.filter((x) => x.solver_type === "expert").length, nP = rows.length - nE;
     await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: rows.length || kept ? "shortlisted" : "briefed" });
-    await log(ctx, c.id, "Matchmaker", `Shortlist: ${nE} experts, ${nP} partners${vec ? "" : " (keyword search: no embedding model free)"}`);
+    const nVec = experts.filter((e) => e.method === "vector").length;
+    await log(ctx, c.id, "Matchmaker", `Shortlist: ${nE} experts, ${nP} partners (searched ${nVec} by meaning, ${experts.length - nVec} by keywords)`);
     return { experts: nE, partners: nP, kept, method: vec ? "vector" : "keyword" };
   },
 };
@@ -301,6 +310,8 @@ const htmlMail = (body: string, link: string, optout: string) =>
   `<p><a href="${link}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Open the Bid Room</a></p>` +
   `<p style="font-size:12px;color:#666">Not for you? <a href="${optout}">Stop these invitations</a>. — IndustryBridge</p></div>`;
 
+const label = (i: any) => i.candidates.code ?? i.candidates.experts?.name ?? i.candidates.partners?.company ?? "a solver";
+
 export const messenger: AgentDef = {
   name: "guardian_messenger",
   async run(input, ctx) {
@@ -327,7 +338,7 @@ export const messenger: AgentDef = {
     const ok = checked.filter((x) => x.g === "ok");
     for (const x of checked.filter((x) => x.g !== "ok")) {
       await ctx.db.update("invitations", `id=eq.${x.i.id}`, { guardian_result: x.g, email_to: x.email ?? null });
-      await log(ctx, c.id, "Guardian", `Blocked ${x.i.candidates.code}: ${x.g.replace("_", " ")}`);
+      await log(ctx, c.id, "Guardian", `Blocked ${label(x.i)}: ${x.g.replace("_", " ")}`);
     }
 
     const company = c.organisations?.name;
@@ -367,13 +378,13 @@ export const messenger: AgentDef = {
         await ctx.db.update("invitations", `id=eq.${x.i.id}`, {
           guardian_result: "ok", email_to: x.email, subject, body, ...(done ? { sent_at: new Date().toISOString() } : {}),
         });
-        if (!done) await log(ctx, c.id, "Messenger", `Not sent to ${x.i.candidates.code}: ${res.error ?? res.skipped ?? "unknown"}`);
+        if (!done) await log(ctx, c.id, "Messenger", `Not sent to ${label(x.i)}: ${res.error ?? res.skipped ?? "unknown"}`);
       }
     }
     const next = sent ? "invited" : "shortlisted";
     await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.inviting`, { status: next });
     await log(ctx, c.id, "Messenger", `${sent} invitation(s) sent, ${checked.length - ok.length} blocked by Guardian`);
-    return { sent, blocked: checked.filter((x) => x.g !== "ok").map((x) => ({ code: x.i.candidates.code, why: x.g })), status: next };
+    return { sent, blocked: checked.filter((x) => x.g !== "ok").map((x) => ({ code: label(x.i), why: x.g })), status: next };
   },
 };
 

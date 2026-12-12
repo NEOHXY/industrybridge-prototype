@@ -27,7 +27,11 @@ export function restDb(url: string, key: string, f: typeof fetch = fetch): Db {
     async update(table, filter, patch) {
       await call(`${table}?${filter}`, { method: "PATCH", body: JSON.stringify(patch), headers: { Prefer: "return=minimal" } });
     },
-    async rpc(fn, args = {}) { return await (await call(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args) })).json(); },
+    async rpc(fn, args = {}) {
+      // a void function answers with an empty body
+      const text = await (await call(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args) })).text();
+      return text ? JSON.parse(text) : null;
+    },
   };
 }
 

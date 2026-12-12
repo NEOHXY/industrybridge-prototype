@@ -62,6 +62,7 @@ Deno.test("messenger and planner rules: company hidden, 120 words, milestones fi
 
 // ---------- the whole chain through the worker ----------
 
+let failLog = false;
 function world() {
   const ch: any = {
     id: CH, code: "CH001", title: "Cut false calls on solder joint inspection", status: "briefing", confidentiality: "invited",
@@ -124,10 +125,10 @@ function world() {
       }
     },
     async rpc(fn: string, args: any) {
-      if (fn === "mcp_search_experts") { calls.push(args); return experts; }
+      if (fn === "mcp_search_experts") { calls.push(args); return args.p_vec || args.p_vec_bge ? [] : experts; }
       if (fn === "mcp_search_partners") return [{ id: P1, company: "VisionTech Sdn Bhd", state: "Penang", verified: true, services: "machine vision", hits: 2, projects: [{ title: "AOI retrofit", year: 2025 }] }];
       if (fn === "challenge_clear_shortlist") return 0;
-      if (fn === "bridge_log") { t.logs.push(`${args.p_agent}: ${args.p_note}`); return null; }
+      if (fn === "bridge_log") { t.logs.push(`${args.p_agent}: ${args.p_note}`); if (failLog) throw new Error("Unexpected end of JSON input"); return null; }
       return null;
     },
   } as unknown as Db;
@@ -181,14 +182,15 @@ Deno.test("Bridge Match chain: Draft -> Briefed -> Shortlisted with evidence -> 
   w.ch.status = "scouting";
   await step(w, "challenge.scout");
   assertEquals(w.ch.status, "shortlisted");
-  assertEquals(w.calls[0].p_vec ?? w.calls[0].p_vec_bge ?? null, null, "keyword search when no embedding model answers");
+  assertEquals(w.calls.length, 1, "no embedding model answers: one keyword search");
+  assertEquals(w.calls[0].p_vec ?? w.calls[0].p_vec_bge ?? null, null);
   const ks = w.t.candidates;
   assertEquals(ks.map((k) => k.code), ["CH001-E1", "CH001-E2", "CH001-P1"]);
   assert(!ks.some((k) => k.expert_id === E3), "hidden expert never shortlisted");
   assertMatch(ks[0].evidence, /Papers: Deep learning for solder joint AOI \(2025\)/);   // evidence facts from the database
   const lim = ks.find((k) => k.expert_id === E2);
   assertEquals([lim.fit_recent, lim.fit_capacity], [40, 60]);                          // capped in code
-  assert(w.t.logs.some((l) => /Shortlist: 2 experts, 1 partners/.test(l)));
+  assert(w.t.logs.some((l) => /Shortlist: 2 experts, 1 partners \(searched 0 by meaning, 3 by keywords\)/.test(l)), w.t.logs.join("|"));
 
   w.ch.status = "inviting";
   w.t.invitations = ks.filter((k) => k.solver_type === "expert").map((k, i) => ({ id: `inv${i + 1}`, candidate_id: k.id, selected: true, sent_at: null }));
@@ -227,4 +229,13 @@ Deno.test("agents skip a challenge that is not in their step (no double work)", 
     assertEquals(run.output, { skipped: "draft" });
   }
   assertEquals(w.seen.length, 0);
+});
+
+Deno.test("a failing live-feed line does not fail a step whose work is saved", async () => {
+  const w = world();
+  failLog = true;
+  try {
+    await step(w, "challenge.brief");
+    assertEquals(w.ch.status, "briefed");
+  } finally { failLog = false; }
 });
