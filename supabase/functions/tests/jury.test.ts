@@ -71,18 +71,18 @@ Deno.test("jury: 5 judges + debate + chair; consensus saved as an AI score, revi
   assertEquals(run.output.dissent, 1);
 });
 
-Deno.test("jury: public submission -> sponsor on Gemini, social impact on Mistral", async () => {
+Deno.test("jury: public submission -> sponsor on Gemini, social impact on OpenRouter", async () => {
   const { inserts } = await runJob(true);
   const j = inserts.find((i) => i.table === "ai_jury_reviews")!.rows.judges;
   const by = Object.fromEntries(j.map((x: any) => [x.judge, x]));
   assertEquals([by.sponsor.provider, by.sponsor.substitute], ["gemini", false]);
-  assertEquals(by.social_impact.provider, "mistral");
+  assertEquals(by.social_impact.provider, "openrouter");
   assertEquals(by.local_relevance.provider, "ilmu");
 });
 
-Deno.test("jury: private submission never reaches Gemini or Mistral; those judges marked substitute", async () => {
+Deno.test("jury: private submission never reaches Gemini or OpenRouter; those judges marked substitute", async () => {
   const { seen, inserts } = await runJob(false);
-  assert(!seen.some((s) => /googleapis|mistral\.ai/.test(s.url)));
+  assert(!seen.some((s) => /googleapis|mistral\.ai|openrouter/.test(s.url)));
   const j = inserts.find((i) => i.table === "ai_jury_reviews")!.rows.judges;
   const by = Object.fromEntries(j.map((x: any) => [x.judge, x]));
   assert(by.sponsor.substitute && by.social_impact.substitute);
