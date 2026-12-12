@@ -41,3 +41,14 @@ deadline. `links.test.mjs` checks the signed links.
 node bridge.test.mjs
 node links.test.mjs
 ```
+
+# MCP test (T1.4, #13)
+
+An MCP client (JSON-RPC over the same handler the Edge Functions use) runs `initialize`, `tools/list` and
+`tools/call` on ib-data, ib-match and ib-research against a fresh database + demo seed. Each call runs as the
+caller's role (visitor, student, client, solver), so RLS decides the answer: drafts, other teams' submissions,
+sealed bids, hidden experts and contact emails never leak. OpenAlex and Gemini are stubbed.
+
+```sh
+node mcp.test.mjs ../migrations
+```
