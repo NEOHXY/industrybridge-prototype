@@ -29,6 +29,8 @@ export interface LlmRequest {
   maxTokens?: number;
   /** Replaces the class chain, e.g. one jury judge's model plus substitutes. */
   models?: ModelRef[];
+  /** Per-call timeout (ms); vision calls need longer than the 20 s default. */
+  timeoutMs?: number;
   /** Cache the answer: true = keep forever (demo runs), or a TTL in ms. */
   cache?: boolean | number;
   ctx?: { agentRunId?: string | null; jobId?: string | null; agent?: string | null };
@@ -158,7 +160,8 @@ export function createLlm(rawDeps: RouterDeps) {
     if (req.schema && p.jsonMode) body.response_format = { type: "json_object" };
 
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    const limit = req.timeoutMs ?? timeoutMs;
+    const timer = setTimeout(() => ctl.abort(), limit);
     const t0 = now();
     try {
       const res = await gate.run(() => f(`${base}/chat/completions`, {
@@ -181,7 +184,7 @@ export function createLlm(rawDeps: RouterDeps) {
       };
     } catch (e) {
       const aborted = (e as Error)?.name === "AbortError";
-      return { ok: false as const, status: 0, ms: now() - t0, error: aborted ? `timeout ${timeoutMs}ms` : `network: ${(e as Error).message}` };
+      return { ok: false as const, status: 0, ms: now() - t0, error: aborted ? `timeout ${limit}ms` : `network: ${(e as Error).message}` };
     } finally {
       clearTimeout(timer);
     }
