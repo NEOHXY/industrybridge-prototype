@@ -171,6 +171,8 @@ jobs:
           echo "agent runs (poster_designer, latest 6):"
           /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 6" | jq -c '.[]'
           /tmp/sql.sh "select status, attempts, left(coalesce(error,''),400) as error, run_after from public.jobs where kind = 'poster.design' order by created_at desc limit 4" | jq -c '.[]'
+          echo "ai_calls ib:vision / ib:image (latest 10):"
+          /tmp/sql.sh "select job_class, model, status, ms, left(coalesce(error,''),300) as error, created_at from public.ai_calls where job_class in ('ib:vision','ib:image') order by created_at desc limit 10" | jq -c '.[]'
           if [ -n "$PO" ]; then po="$PO"; else
           prog=$(/tmp/sql.sh "select id from public.programs where is_demo order by (status = 'open') desc, created_at limit 1" | jq -r '.[0].id // empty')
           [ -n "$prog" ] || { echo "no demo program"; exit 1; }
