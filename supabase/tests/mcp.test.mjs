@@ -107,6 +107,9 @@ for (const s of [IB_DATA, IB_MATCH, IB_RESEARCH]) {
 // ---------- ib-data under RLS ----------
 let r = await use(IB_DATA, 'search_programs', { query: 'AI' }, 'anon');
 check(`search_programs (visitor): finds programs (${r.data?.length}) and never the draft`, r.data.length > 0 && !r.data.some(p => p.code === 'PDRAFT'));
+check('search_programs: a short word matches whole words only ("AI" is not in "maintenance")',
+  (await one(`select public.mcp_hits('Predictive maintenance', 'AI') a, public.mcp_hits('AI for smart factories', 'AI') b,
+              public.mcp_hits('Solder joints', 'solder AI') c`)).a === 0 && (await one(`select public.mcp_hits('AI for smart factories', 'AI') b`)).b === 1);
 r = await call(IB_DATA, 'search_programs', { query: 'AI' }, 'o01');
 check('search_programs (its host): the draft shows', r.data.some(p => p.code === 'PDRAFT'));
 r = await call(IB_DATA, 'search_programs', { status: 'open', limit: 2 }, 'anon');
