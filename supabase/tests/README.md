@@ -29,3 +29,15 @@ then checks each act of the demo story in `seed/README.md`.
 ```sh
 node seed.test.mjs
 ```
+
+# Bid Room API test (T2.2)
+
+Fresh database + demo seed, CH001 opened for bids with DX01, DX02, DP01, DP02, then every `bridge_*` function
+is called the way the `bridge` Edge Function calls it: view, respond, bid, revise, sealed-bid check, question
+and answer, counter / accept / revise / withdraw, live view without prices, select the winner, opt-out and undo,
+deadline. `links.test.mjs` checks the signed links.
+
+```sh
+node bridge.test.mjs
+node links.test.mjs
+```
