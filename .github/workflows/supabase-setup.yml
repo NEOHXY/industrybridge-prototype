@@ -22,6 +22,13 @@ on:
         description: "Make a new WORKER_SECRET even if Vault already has one"
         type: boolean
         default: false
+      only_ping:
+        description: "Skip setup, only run llm-ping"
+        type: boolean
+        default: false
+      ping_body:
+        description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
+        default: "{}"
 
 concurrency: supabase-deploy
 
@@ -54,6 +61,7 @@ jobs:
           chmod +x /tmp/sql.sh
 
       - name: Apply migrations
+        if: ${{ !inputs.only_ping }}
         env:
           LIST: ${{ inputs.migrations }}
         run: |
@@ -67,6 +75,7 @@ jobs:
           /tmp/sql.sh "select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('claim_jobs','requeue_stuck_jobs','request_jury','request_program_design','create_program_from_plan') order by 1" | jq -r '.[].proname'
 
       - name: Extensions
+        if: ${{ !inputs.only_ping }}
         run: |
           /tmp/sql.sh "create extension if not exists pg_cron; create extension if not exists pg_net;" > /dev/null
           /tmp/sql.sh "select extname from pg_extension where extname in ('pg_cron','pg_net','supabase_vault','vector') order by 1" | jq -r '.[].extname'
@@ -91,7 +100,7 @@ jobs:
           echo "WS=$s" >> "$GITHUB_ENV"
 
       - name: DEMO_INBOX
-        if: ${{ inputs.demo_inbox != '' }}
+        if: ${{ inputs.demo_inbox != '' && !inputs.only_ping }}
         env:
           INBOX: ${{ inputs.demo_inbox }}
         run: |
@@ -102,10 +111,12 @@ jobs:
           echo "function secret DEMO_INBOX: HTTP $code"; [ "${code:0:1}" = "2" ] || { head -c 400 /tmp/sec.out; exit 1; }
 
       - name: Function secrets present (names only)
+        if: ${{ !inputs.only_ping }}
         run: |
           curl -s "$API/secrets" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.[].name' | sort | tr '\n' ' '; echo
 
       - name: Cron job 'jobs-worker' (every minute)
+        if: ${{ !inputs.only_ping }}
         run: |
           /tmp/sql.sh "select cron.unschedule(jobid) from cron.job where jobname='jobs-worker';" > /dev/null
           /tmp/sql.sh "select cron.schedule('jobs-worker', '* * * * *', \$cron\$
@@ -119,13 +130,17 @@ jobs:
           /tmp/sql.sh "select jobname, schedule, active from cron.job" | jq -c '.[]'
 
       - name: llm-ping (every provider)
+        env:
+          PING_BODY: ${{ inputs.ping_body }}
         run: |
           sleep 15   # secrets reach running functions after a short delay
-          code=$(curl -s -o ping.json -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/llm-ping" -H "x-worker-secret: $WS")
+          code=$(curl -s -o ping.json -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/llm-ping" -H "x-worker-secret: $WS" -H "Content-Type: application/json" -d "${PING_BODY:-{\}}")
           echo "llm-ping HTTP $code"; [ "$code" = "200" ] || { head -c 400 ping.json; exit 1; }
-          jq -r '.[] | [(if .ok then "OK  " else "FAIL" end), .provider, (.model // ""), ((.ms // "")|tostring), ((.dims // "")|tostring), ((.status // "")|tostring), ((.why // "")|tostring|.[0:300])] | join("  ")' ping.json
+          jq -r '.[] | select(.list) | "MODELS \(.provider): \(.list | if type=="array" then join(", ") else . end)"' ping.json
+          jq -r '.[] | select(.list|not) | [(if .ok then "OK  " else "FAIL" end), .provider, (.model // ""), ((.ms // "")|tostring), ((.dims // "")|tostring), ((.status // "")|tostring), ((.why // "")|tostring|.[0:300])] | join("  ")' ping.json
 
       - name: embed.experts through the cron worker
+        if: ${{ !inputs.only_ping }}
         run: |
           /tmp/sql.sh "insert into public.jobs (kind, payload) select 'embed.experts', '{}'::jsonb where not exists (select 1 from public.jobs where kind='embed.experts' and status in ('queued','running'));" > /dev/null
           for i in $(seq 1 12); do
