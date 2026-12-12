@@ -3,6 +3,7 @@ import type { AgentDef } from "./framework.ts";
 import { embedExperts } from "./embed_experts.ts";
 import { juryPanel } from "./jury.ts";
 import { programDesigner } from "./program_designer.ts";
+import { posterDesigner } from "./poster.ts";
 
 export const dummyEcho: AgentDef = {
   name: "dummy_echo",
@@ -23,4 +24,5 @@ export const AGENTS: Record<string, AgentDef> = {
   "embed.experts": embedExperts,
   "jury.panel": juryPanel,
   "program.design": programDesigner,
+  "poster.design": posterDesigner,
 };

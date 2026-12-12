@@ -38,7 +38,7 @@ export interface ModelRef {
 
 export type JobClass =
   | "ib:confidential" | "ib:fast" | "ib:public-bulk" | "ib:malaysia"
-  | "ib:design" | "ib:redteam";
+  | "ib:design" | "ib:redteam" | "ib:vision";
 
 /** Model ids, also used by the jury map below. */
 export const M = {
@@ -50,6 +50,9 @@ export const M = {
   cfSmall:   { provider: "cloudflare", model: "@cf/zai-org/glm-4.7-flash" },
   /** SEA-LION (AI Singapore): Southeast Asian languages incl. Malay; non-training backup for ILMU. */
   cfSea:     { provider: "cloudflare", model: "@cf/aisingapore/gemma-sea-lion-v4-27b-it" },
+  /** Vision readers for poster QA (public content only). */
+  cfVision:  { provider: "cloudflare", model: "@cf/meta/llama-3.2-11b-vision-instruct" },
+  cfGemma:   { provider: "cloudflare", model: "@cf/google/gemma-4-26b-a4b-it" },
   ilmuBig:   { provider: "ilmu", model: "ilmu-v3.1" },
   ilmuMini:  { provider: "ilmu", model: "ilmu-mini-v3.3" },
   gemLite:   { provider: "gemini", model: "gemini-3.5-flash-lite" },  // 2.5 models are closed to new users
@@ -66,6 +69,7 @@ export const CHAINS: Record<JobClass, ModelRef[]> = {
   "ib:malaysia":     [M.ilmuMini, M.cfSea, M.gemFlash, M.groqBig],
   "ib:design":       [M.gemFlash, M.groqBig, M.gemLite, M.cfBig],
   "ib:redteam":      [M.orFree, M.groqQwen, M.cfBig],
+  "ib:vision":       [M.gemLite, M.gemFlash, M.cfGemma, M.cfVision],
 };
 
 /** Job classes that are always confidential, whatever the caller says. */

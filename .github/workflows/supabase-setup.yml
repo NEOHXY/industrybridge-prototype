@@ -13,7 +13,7 @@ on:
     inputs:
       migrations:
         description: "Migration files to apply, comma separated (blank = none)"
-        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql"
+        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql"
         required: false
       demo_inbox:
         description: "DEMO_INBOX address (blank = leave as is)"

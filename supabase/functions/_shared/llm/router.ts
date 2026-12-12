@@ -11,13 +11,16 @@ import {
 import type { RouterStore } from "./store.ts";
 import { extractJson, Schema, validate } from "./validate.ts";
 
-export type Msg = { role: "system" | "user" | "assistant"; content: string };
+export type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type Msg = { role: "system" | "user" | "assistant"; content: string | Part[] };
 
 export interface LlmRequest {
   jobClass: JobClass;
   prompt?: string;
   system?: string;
   messages?: Msg[];
+  /** Image URLs or data: URLs sent with the prompt (vision models, job class ib:vision). */
+  images?: string[];
   /** When set, the reply must be JSON matching it; `json` is returned parsed. */
   schema?: Schema;
   /** Forces the confidential rule on any job class. */
@@ -264,8 +267,15 @@ export function createLlm(rawDeps: RouterDeps) {
     const messages: Msg[] = [
       ...(req.system ? [{ role: "system" as const, content: req.system }] : []),
       ...(req.messages ?? []),
-      ...(req.prompt ? [{ role: "user" as const, content: req.prompt }] : []),
+      ...(req.prompt ? [{ role: "user" as const, content: req.prompt as Msg["content"] }] : []),
     ];
+    if (req.images?.length) {
+      const last = messages.findLastIndex((m) => m.role === "user");
+      const text = last >= 0 && typeof messages[last].content === "string" ? messages[last].content as string : "";
+      const parts: Part[] = [{ type: "text", text }, ...req.images.map((url) => ({ type: "image_url" as const, image_url: { url } }))];
+      if (last >= 0) messages[last] = { role: "user", content: parts };
+      else messages.push({ role: "user", content: parts });
+    }
     if (req.schema) {
       messages.unshift({
         role: "system",
