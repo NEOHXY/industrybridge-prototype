@@ -149,7 +149,10 @@ export async function searchPapers(args: Record<string, unknown>, ctx: ToolCtx) 
   const key = ctx.env('OPENALEX_API_KEY');
   if (key) u.searchParams.set('api_key', key);
   const res = await ctx.fetch(u, { headers: { accept: 'application/json', 'user-agent': 'IndustryBridge/1.0' }, signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new ToolError(`OpenAlex answered ${res.status}. Try again later.`);
+  if (!res.ok) {
+    const why = res.status === 429 && !key ? ' (no OPENALEX_API_KEY: the shared free budget is used up)' : '';
+    throw new ToolError(`OpenAlex answered ${res.status}${why}. Try again later.`);
+  }
   const data = await res.json();
   // deno-lint-ignore no-explicit-any
   return (data.results ?? []).map((w: any) => ({
@@ -184,7 +187,7 @@ Only companies the search results support; leave a field empty if unknown.`;
     await ctx.logAi?.({ job_class: 'ib:search', provider: 'gemini', model, ms: Date.now() - t0, cached: false, fallback: model !== models[0],
       attempt: 1, status: res.status, agent: 'mcp.search_companies_web', error: res.ok ? null : String(body?.error?.message ?? res.status).slice(0, 300),
       tokens_in: body?.usageMetadata?.promptTokenCount ?? null, tokens_out: body?.usageMetadata?.candidatesTokenCount ?? null }).catch(() => {});
-    if (!res.ok) { last = `${res.status}`; continue; }
+    if (!res.ok) { last = `${model} ${res.status}: ${String(body?.error?.message ?? '').slice(0, 160)}`; continue; }
     const cand = body.candidates?.[0];
     const text = (cand?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
     const m = text.match(/\{[\s\S]*\}/);
@@ -195,7 +198,7 @@ Only companies the search results support; leave a field empty if unknown.`;
       .map((w: { uri?: string; title?: string }) => ({ title: w.title, url: w.uri }));
     return { model, companies, sources, ...(companies.length ? {} : { note: text.slice(0, 1500) }) };
   }
-  throw new ToolError(`Web search is busy (${last}). Try again in a minute.`);
+  throw new ToolError(`Web search is busy (${last}). Try again later.`);
 }
 
 const researchTools: Tool[] = [

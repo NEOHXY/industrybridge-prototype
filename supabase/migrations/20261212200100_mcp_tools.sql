@@ -7,11 +7,14 @@
 -- purpose) and applies the experts_read rule itself. "MCP reads, registered actions write": nothing here writes.
 -- Ids: every tool takes a uuid or the readable code (P001, T001, CH001, IB-…).
 
--- how many words of q (2+ letters) appear in hay; 0 when nothing matches
+-- how many words of q (2+ letters) appear in hay; 0 when nothing matches.
+-- Short words (AI, IoT, UX) must match a whole word, so "AI" does not match "maintenance".
 create or replace function public.mcp_hits(hay text, q text) returns int
 language sql immutable set search_path = public as $$
   select count(*)::int from regexp_split_to_table(lower(coalesce(q, '')), '[^[:alnum:]]+') w
-  where length(w) >= 2 and position(w in lower(coalesce(hay, ''))) > 0
+  where length(w) >= 2
+    and case when length(w) <= 3 then lower(coalesce(hay, '')) ~ ('\m' || w || '\M')
+             else position(w in lower(coalesce(hay, ''))) > 0 end
 $$;
 
 create or replace function public.mcp_limit(n int, dflt int default 10) returns int
