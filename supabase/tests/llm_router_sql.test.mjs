@@ -58,5 +58,46 @@ const [ex2] = await rows(`insert into public.experts (name) values ('Dr. B') ret
 try { await db.query(`insert into public.expert_embeddings (expert_id) values ($1)`, [ex2.id]); check(false, 'row with no vector refused'); }
 catch (e) { check(/some_vector/.test(e.message), 'row with no vector refused'); }
 
+// #16: AI jury request
+const HOST = '00000000-0000-0000-0000-0000000000a1', OTHER = '00000000-0000-0000-0000-0000000000b2';
+await db.query(`insert into auth.users (id, email) values ($1, 'host@x.my'), ($2, 'other@x.my')`, [HOST, OTHER]);
+const [jp] = await rows(`insert into public.programs (name, status, host_id) values ('Jury demo', 'open', $1) returning id`, [HOST]);
+const [jt] = await rows(`insert into public.teams (program_id, team_name) values ($1, 'J') returning id`, [jp.id]);
+const [js] = await rows(`insert into public.submissions (team_id, program_id, title) values ($1, $2, 'Y') returning id, is_public`, [jt.id, jp.id]);
+check(js.is_public === false, 'submissions are private by default');
+const as = async (uid, sql, p) => { await db.exec(`select set_config('request.jwt.claim.sub', '${uid}', false)`); return rows(sql, p); };
+let refused = false;
+try { await as(OTHER, `select public.request_jury($1)`, [js.id]); } catch (e) { refused = /only the program host/.test(e.message); }
+check(refused, 'request_jury refused for someone who does not host the program');
+const [{ request_jury: j1 }] = await as(HOST, `select public.request_jury($1)`, [js.id]);
+const [{ request_jury: j2 }] = await as(HOST, `select public.request_jury($1)`, [js.id]);
+check(j1 && j1 === j2, 'host can request; a second request reuses the pending job');
+await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+check((await rows(`select relname from pg_class where relname = 'ai_jury_reviews' and relrowsecurity`)).length === 1, 'RLS on ai_jury_reviews');
+
+// #16 part 2: one sentence -> program
+await db.query(`insert into public.user_roles (user_id, role) values ($1, 'client') on conflict do nothing`, [HOST]);
+let refused2 = false;
+try { await as(OTHER, `select public.request_program_design('a 6-week AI for Melaka tourism challenge')`); } catch (e) { refused2 = /only organisers/.test(e.message); }
+check(refused2, 'request_program_design refused for a non-organiser');
+const [{ request_program_design: planId }] = await as(HOST, `select public.request_program_design('a 6-week AI for Melaka tourism challenge')`);
+const pj = await rows(`select payload from public.jobs where kind = 'program.design'`);
+check(pj.length === 1 && pj[0].payload.plan_id === planId, 'request queues program.design with the plan id');
+let notReady = false;
+try { await as(HOST, `select public.create_program_from_plan($1)`, [planId]); } catch (e) { notReady = /not ready/.test(e.message); }
+check(notReady, 'a plan still generating cannot become a program');
+await db.query(`update public.ai_plans set status = 'ready', draft = $2 where id = $1`, [planId, JSON.stringify({
+  plan: { program_name: 'Melaka AI Tourism Challenge', theme: 'AI', description: 'd', tracks: ['Heritage'], skills: ['Python'], format: 'hybrid', min_team_size: 2, max_team_size: 4 },
+  milestones: [{ week: 1, title: 'Kick-off' }, { week: 6, title: 'Demo day' }] })]);
+const [{ create_program_from_plan: progId }] = await as(HOST, `select public.create_program_from_plan($1)`, [planId]);
+const [prog] = await rows(`select name, status, host_id, tracks, starts_on, prize_pool_rm, max_team_size from public.programs where id = $1`, [progId]);
+const mods = await rows(`select title from public.modules where program_id = $1 order by order_num`, [progId]);
+check(prog.name === 'Melaka AI Tourism Challenge' && prog.status === 'draft' && prog.host_id === HOST && prog.tracks[0] === 'Heritage', 'organiser action creates a draft program they host');
+check(prog.starts_on === null && prog.prize_pool_rm === null, 'dates and prize stay empty (never invented)');
+check(mods.map(m => m.title).join('|') === 'Kick-off|Demo day', 'milestones become modules in order');
+const [{ create_program_from_plan: again }] = await as(HOST, `select public.create_program_from_plan($1)`, [planId]);
+check(again === progId, 'calling it twice returns the same program');
+await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
