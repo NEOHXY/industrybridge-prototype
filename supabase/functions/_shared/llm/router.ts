@@ -319,7 +319,8 @@ export function createLlm(rawDeps: RouterDeps) {
         if (req.schema) {
           const p = parse(r.text, req.schema);
           if (p.error) {
-            await log({ ...base, error: `invalid JSON: ${p.error}` });
+            const got = r.text ? ` | got: ${r.text.replace(/\s+/g, " ").slice(0, 120)}` : " | got: (empty reply)";
+            await log({ ...base, error: `invalid JSON: ${p.error}${got}` });
             attempts.push({ provider: m.provider, model: m.model, outcome: "error", reason: `invalid JSON: ${p.error}`, status: r.status });
             if (repair === 0) {
               msgs = [...messages, { role: "assistant", content: r.text },

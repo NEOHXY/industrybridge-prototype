@@ -8,6 +8,8 @@ import type { ImageFn, ImageRequest } from "../llm/image.ts";
 /** Public file storage (Supabase Storage). Returns the public URL. */
 export interface Storage {
   upload(bucket: string, path: string, bytes: Uint8Array, mime: string): Promise<string>;
+  /** Reads back a file by its public URL. */
+  read(url: string, mime?: string): Promise<{ bytes: Uint8Array; mime: string }>;
 }
 
 export interface Job {
@@ -82,7 +84,7 @@ export async function runWorker(
       embed: (req) => deps.llm.embed({ ...req, ctx: runCtx }),
       db: deps.db ?? new Proxy({} as Db, { get: () => missing("db") }),
       image: (req) => deps.image ? deps.image({ ...req, ctx: runCtx }) : missing("image")(),
-      storage: deps.storage ?? { upload: missing("storage") },
+      storage: deps.storage ?? { upload: missing("storage"), read: missing("storage") },
     };
     try {
       const output = await def.run(p, ctx);
