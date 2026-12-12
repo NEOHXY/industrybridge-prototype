@@ -91,12 +91,16 @@ function world(reads: string[]) {
   const store = new MemoryStore();
   const llm = createLlm({ store, env: (k) => KEYS[k], fetch: f });
   const image = createImage({ store, env: (k) => KEYS[k], fetch: f });
-  const storage = { async upload(b: string, p: string) { uploads.push(`${b}/${p}`); return `https://s/${b}/${p}`; } };
+  const files = new Map<string, Uint8Array>();
+  const storage = {
+    async upload(b: string, p: string, bytes: Uint8Array) { uploads.push(`${b}/${p}`); files.set(`https://s/${b}/${p}`, bytes); return `https://s/${b}/${p}`; },
+    async read(url: string) { return { bytes: files.get(url)!, mime: "image/png" }; },
+  };
   return { poster, jobs, db, llm, image, storage, seen, uploads };
 }
 
 async function drain(w: ReturnType<typeof world>) {
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 20; i++) {
     const r = await runWorker({ jobs: w.jobs, llm: w.llm, agents: AGENTS, db: w.db, image: w.image, storage: w.storage });
     if (!r.length) break;
     assert(r.every((x) => x.status === "done"), JSON.stringify(r));

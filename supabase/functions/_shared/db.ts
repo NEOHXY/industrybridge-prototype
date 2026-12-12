@@ -43,5 +43,11 @@ export function restStorage(url: string, key: string, f: typeof fetch = fetch) {
       if (!res.ok) throw new Error(`storage ${bucket}/${path}: ${res.status} ${await res.text()}`);
       return `${url}/storage/v1/object/public/${bucket}/${path}`;
     },
+    async read(fileUrl: string, mime = "image/png") {
+      const res = await f(fileUrl);
+      if (!res.ok) throw new Error(`storage read ${fileUrl}: ${res.status}`);
+      const type = res.headers.get("content-type") ?? "";
+      return { bytes: new Uint8Array(await res.arrayBuffer()), mime: type.startsWith("image/") ? type : mime };
+    },
   };
 }

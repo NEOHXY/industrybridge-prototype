@@ -30,6 +30,9 @@ on:
         description: "Make one poster for a demo program and print each step"
         type: boolean
         default: false
+      poster_id:
+        description: "With demo_poster: follow this existing poster instead of making a new one"
+        required: false
       ping_body:
         description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
         default: "{}"
@@ -162,13 +165,22 @@ jobs:
 
       - name: Demo poster (poster.design through the cron worker)
         if: ${{ inputs.demo_poster }}
+        env:
+          PO: ${{ inputs.poster_id }}
         run: |
+          echo "agent runs (poster_designer, latest 6):"
+          /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 6" | jq -c '.[]'
+          /tmp/sql.sh "select status, attempts, left(coalesce(error,''),400) as error, run_after from public.jobs where kind = 'poster.design' order by created_at desc limit 4" | jq -c '.[]'
+          echo "ai_calls ib:vision / ib:image (latest 10):"
+          /tmp/sql.sh "select job_class, model, status, ms, left(coalesce(error,''),300) as error, created_at from public.ai_calls where job_class in ('ib:vision','ib:image') order by created_at desc limit 10" | jq -c '.[]'
+          if [ -n "$PO" ]; then po="$PO"; else
           prog=$(/tmp/sql.sh "select id from public.programs where is_demo order by (status = 'open') desc, created_at limit 1" | jq -r '.[0].id // empty')
           [ -n "$prog" ] || { echo "no demo program"; exit 1; }
           po=$(/tmp/sql.sh "with p as (insert into public.posters (program_id, wishes, is_demo) values ('$prog', 'bright, friendly, for university students', true) returning id)
             , j as (insert into public.jobs (kind, payload) select 'poster.design', jsonb_build_object('poster_id', p.id, 'program_id', '$prog', 'is_demo', true) from p)
             select id from p" | jq -r '.[0].id')
           echo "poster $po for program $prog"
+          fi
           for i in $(seq 1 24); do
             sleep 30
             st=$(/tmp/sql.sh "select status, step, tries, headline_in_html from public.posters where id = '$po'" | jq -c '.[0]')
@@ -176,5 +188,5 @@ jobs:
             case "$st" in *'"ready"'*|*'"failed"'*) break;; esac
           done
           /tmp/sql.sh "select brief, drafts, image_url, image_model, qa, error from public.posters where id = '$po'" | jq '.[0]'
-          /tmp/sql.sh "select layers -> 'formats' -> 'square' as square from public.posters where id = '$po'" | jq -c '.[0].square[] | {role, text, color, size}'
-          /tmp/sql.sh "select agent, status, left(coalesce(note,''),300) as note from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 8" | jq -c '.[]'
+          /tmp/sql.sh "select layers -> 'formats' -> 'square' as square from public.posters where id = '$po'" | jq -c '(.[0].square // [])[] | {role, text, color, size}'
+          /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 8" | jq -c '.[]'

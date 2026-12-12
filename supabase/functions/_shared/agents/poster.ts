@@ -5,6 +5,7 @@
 //   typesetter    -> small text as HTML layers from the database, colours for contrast, 3 export sizes
 //   qa_reviewer   -> a vision model reads the drawn words letter by letter; code checks contrast, frame, facts
 // One step per job run (each image call is slow), so the job re-queues itself for the next step.
+// Drawing and checking are separate steps: a vision outage retries the check, never burns another image.
 // Facts (dates, prize, link, sponsors) come only from the database; a missing fact is left out.
 import type { AgentContext, AgentDef } from "./framework.ts";
 import { LlmError } from "../llm/router.ts";
@@ -192,7 +193,7 @@ async function next(ctx: AgentContext, poster: any, patch: Record<string, unknow
 
 async function readImage(ctx: AgentContext, b: Brief, bytes: Uint8Array, mime: string, withHeadline: boolean) {
   const r = await ctx.llm({
-    jobClass: "ib:vision", images: [`data:${mime};base64,${toB64(bytes)}`], maxTokens: 300,
+    jobClass: "ib:vision", images: [`data:${mime};base64,${toB64(bytes)}`], maxTokens: 2000,  // thinking models spend part of it before answering
     system: "You check poster artwork. Report only what is actually visible. Copy text exactly as drawn, letter by letter, including spelling mistakes.",
     prompt: withHeadline
       ? `The poster should show exactly one piece of text: "${b.headline.toUpperCase()}". ` +
@@ -254,26 +255,34 @@ async function step(ctx: AgentContext, poster: any, program: any) {
   const b = poster.brief as Brief;
 
   if (poster.step === "draw") {
-    // title_artist + qa_reviewer; after MAX_TRIES failures, a text-free background and the headline in HTML
+    // title_artist; after MAX_TRIES misread headlines, a text-free background and the headline in HTML
     const plain = poster.headline_in_html || poster.tries >= MAX_TRIES;
+    if (plain && drafts.filter((d) => d.plain).length >= MAX_TRIES) throw new Error("no clean background after 3 tries");
     const tries = poster.tries + (plain ? 0 : 1);
     const lastWhy = drafts.at(-1)?.qa?.why ?? "";
     const seed = Math.floor(Math.random() * 2 ** 31);
     const img = await ctx.image({ quality: "draft", prompt: drawPrompt(b, !plain, /stray|garbled/.test(lastWhy)), seed, width: 1024, height: 1024 });
     const ext = img.mime === "image/png" ? "png" : "jpg";
     const url = await ctx.storage.upload("posters", `${poster.id}/draft-${drafts.length + 1}.${ext}`, img.bytes, img.mime);
-    const check = await readImage(ctx, b, img.bytes, img.mime, !plain);
-    drafts.push({ url, model: img.model, seed, plain, qa: { ok: check.ok, why: check.why, read: check.read, reader: check.reader } });
-    qa.push({ agent: "qa_reviewer", ok: check.ok, detail: check.ok ? `${plain ? "background" : "headline"} ok` : check.why, try: tries, reader: check.reader });
+    drafts.push({ url, model: img.model, seed, plain, mime: img.mime, qa: null });
+    await next(ctx, poster, { drafts, tries, step: "check" });
+    return { step: "draw", tries, plain };
+  }
 
-    if (check.ok && !plain) { await next(ctx, poster, { drafts, qa, tries, step: "final" }); return { step: "draw", ok: true, tries }; }
-    if (check.ok && plain) {
-      await next(ctx, poster, { drafts, qa, tries, image_url: url, image_model: img.model, headline_in_html: true, step: "typeset" });
-      return { step: "draw", plain: true };
+  if (poster.step === "check") {
+    // qa_reviewer reads the latest draft; a failed read sends it back to the title artist
+    const d = drafts.at(-1);
+    const { bytes, mime } = await ctx.storage.read(d.url, d.mime);
+    const check = await readImage(ctx, b, bytes, mime, !d.plain);
+    d.qa = { ok: check.ok, why: check.why, read: check.read, reader: check.reader };
+    qa.push({ agent: "qa_reviewer", ok: check.ok, detail: check.ok ? `${d.plain ? "background" : "headline"} ok` : check.why, try: poster.tries, reader: check.reader });
+    if (check.ok && !d.plain) { await next(ctx, poster, { drafts, qa, step: "final" }); return { step: "check", ok: true }; }
+    if (check.ok && d.plain) {
+      await next(ctx, poster, { drafts, qa, image_url: d.url, image_model: d.model, headline_in_html: true, step: "typeset" });
+      return { step: "check", plain: true };
     }
-    if (plain && drafts.filter((d) => d.plain).length >= MAX_TRIES) throw new Error("no clean background after 3 tries");
-    await next(ctx, poster, { drafts, qa, tries, step: "draw" });
-    return { step: "draw", ok: false, tries, why: check.why };
+    await next(ctx, poster, { drafts, qa, step: "draw" });
+    return { step: "check", ok: false, why: check.why };
   }
 
   if (poster.step === "final") {
