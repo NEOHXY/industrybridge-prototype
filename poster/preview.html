@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poster preview · IndustryBridge</title>
+<style>
+  body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#f4f4f5;color:#18181b}
+  header{padding:20px 28px;background:#fff;border-bottom:1px solid #e4e4e7;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;flex:1}
+  main{padding:24px 28px;display:flex;flex-direction:column;gap:28px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .chip{border:1px solid #d4d4d8;background:#fff;border-radius:99px;padding:6px 14px;cursor:pointer;font:inherit}
+  .chip[aria-pressed=true]{background:#18181b;color:#fff;border-color:#18181b}
+  .bgs img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:3px solid transparent;cursor:pointer}
+  .bgs img[aria-pressed=true]{border-color:#2563eb}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px;align-items:start}
+  .card{background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer;border:3px solid transparent}
+  .card[aria-pressed=true]{border-color:#2563eb}
+  .card .name{font-size:13px;color:#52525b;margin:8px 2px 0;display:flex;justify-content:space-between}
+  .warn{color:#b91c1c;font-size:12px}
+  button.primary{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 18px;font:600 15px Inter,sans-serif;cursor:pointer}
+  button.primary:disabled{background:#a1a1aa;cursor:default}
+  #msg{font-size:14px;color:#52525b}
+  .qa{font-size:13px;color:#52525b;background:#fff;border-radius:12px;padding:12px 16px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Poster preview</h1>
+  <div class="row" id="formats"></div>
+</header>
+<main>
+  <section>
+    <div class="row" style="justify-content:space-between"><strong>Background</strong><span id="msg"></span></div>
+    <div class="row bgs" id="bgs" style="margin-top:10px"></div>
+  </section>
+  <section class="grid" id="grid"></section>
+  <section class="row">
+    <button class="primary" id="choose" disabled>Use this design</button>
+    <button class="primary" id="approve" disabled>Approve poster</button>
+  </section>
+  <section class="qa" id="qa" hidden></section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="../supabase-config.js"></script>
+<script src="../api.js"></script>
+<script type="module">
+import { renderPoster, checkPoster, POSTER_CSS, POSTER_FONTS_URL, TEMPLATES, FORMATS } from "./templates.js";
+
+document.head.insertAdjacentHTML("beforeend", `<link rel="stylesheet" href="${POSTER_FONTS_URL}"><style>${POSTER_CSS}</style>`);
+const q = new URLSearchParams(location.search);
+const $ = (s) => document.querySelector(s);
+const msg = (t) => { $("#msg").textContent = t; };
+
+// ?demo=1 shows sample data (no sign-in), so the templates can be reviewed on any deploy preview.
+const DEMO = {
+  id: null, status: "ready", template: null, chosen: null,
+  brief: { headline: "Smart Factory Hackathon", tagline: "Students build AI for real Melaka factories", kicker: "Hackathon 2027",
+    palette: ["#FF6F61", "#4CAF50", "#2196F3"], icons: ["factory", "cpu", "lightbulb"], template: "editorial" },
+  drafts: [{ url: "https://iobdfmahakcpimtktvbv.supabase.co/storage/v1/object/public/posters/58bd6d4d-9884-467a-b2ae-04ae4e499a15/draft-4.jpg", plain: true, qa: { ok: true } }],
+  layers: { facts: { dates: "1 Mar 2027 – 12 Apr 2027", register_by: "Register by 20 Jan 2027", prize: "RM 8,000 prize pool", format: "Hybrid",
+    host: "Hosted by Melaka Factory Futures Network (demo)", sponsors: "Sponsors: PayNet", link: "https://industrybridge.netlify.app/?program=P001" } },
+};
+
+let poster, format = "square", bg = 0, template = null;
+
+async function load() {
+  if (q.get("demo") === "1" || !q.get("poster")) { poster = DEMO; msg(q.get("poster") ? "" : "Sample data (open with ?poster=<id> for a real poster)"); return; }
+  const sb = window.IB.api.client();
+  const { data, error } = await sb.from("posters").select("*").eq("id", q.get("poster")).maybeSingle();
+  if (error || !data) throw new Error(error?.message ?? "Poster not found, or you do not host this program.");
+  poster = data;
+}
+
+function candidates() { return (poster.drafts ?? []).filter((d) => d.plain !== false && d.qa?.ok); }
+
+function draw() {
+  const b = poster.brief ?? {}; const c = candidates();
+  $("#title").textContent = `Poster preview · ${b.headline ?? ""}`;
+  $("#formats").innerHTML = Object.keys(FORMATS).map((f) => `<button class="chip" data-f="${f}" aria-pressed="${f === format}">${f}</button>`).join("");
+  $("#bgs").innerHTML = c.map((d, i) => `<img src="${d.url}" data-i="${i}" aria-pressed="${i === bg}" alt="background ${i + 1}">`).join("") || "<span>No background yet: the AI is still drawing.</span>";
+  const image = poster.image_url && poster.chosen != null ? poster.image_url : c[bg]?.url;
+  const data = { ...b, image, facts: poster.layers?.facts ?? {} };
+  template ??= poster.template ?? b.template ?? "editorial";
+  $("#grid").innerHTML = Object.entries(TEMPLATES).map(([id, name]) =>
+    `<div class="card" data-t="${id}" aria-pressed="${id === template}">${renderPoster(data, { template: id, format })}<div class="name"><span>${name}</span><span class="warn" data-w="${id}"></span></div></div>`).join("");
+  requestAnimationFrame(() => document.fonts.ready.then(() => {
+    for (const el of document.querySelectorAll("#grid .ibp")) {
+      const probs = checkPoster(el);
+      document.querySelector(`[data-w="${el.dataset.template}"]`).textContent = probs.length ? `${probs.length} layout issue(s)` : "";
+    }
+  }));
+  $("#choose").disabled = !poster.id || !c.length || poster.status === "approved";
+  $("#approve").disabled = !poster.id || poster.status !== "ready" || poster.chosen == null;
+  if (poster.qa?.length) { $("#qa").hidden = false; $("#qa").innerHTML = "<strong>Checks</strong><br>" + poster.qa.map((x) => `${x.ok ? "✓" : "✗"} ${x.agent}: ${x.detail ?? x.check ?? ""}`).join("<br>"); }
+}
+
+document.addEventListener("click", async (e) => {
+  const f = e.target.closest("[data-f]"), i = e.target.closest("[data-i]"), t = e.target.closest("[data-t]");
+  if (f) { format = f.dataset.f; draw(); }
+  if (i) { bg = +i.dataset.i; draw(); }
+  if (t) { template = t.dataset.t; draw(); }
+  if (e.target.id === "choose") {
+    const sb = window.IB.api.client();
+    const { error } = await sb.rpc("choose_poster", { p_poster: poster.id, p_draft: poster.drafts.indexOf(candidates()[bg]), p_template: template });
+    msg(error ? error.message : "Saved. The final high-quality background is being drawn; refresh in a minute.");
+  }
+  if (e.target.id === "approve") {
+    const { error } = await window.IB.api.client().rpc("approve_poster", { p_poster: poster.id });
+    msg(error ? error.message : "Approved: the poster is now public."); if (!error) { poster.status = "approved"; draw(); }
+  }
+});
+
+load().then(draw).catch((e) => msg(e.message));
+</script>
+</body>
+</html>

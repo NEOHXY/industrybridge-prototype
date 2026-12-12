@@ -109,9 +109,28 @@ check(po1 && po1 === po2, 'host can request a poster; a second request reuses th
 const pjobs = await rows(`select payload from public.jobs where kind = 'poster.design'`);
 check(pjobs.length === 1 && pjobs[0].payload.poster_id === po1, 'request queues one poster.design job');
 let notReady2 = false;
-try { await as(HOST, `select public.approve_poster($1)`, [po1]); } catch (e) { notReady2 = /not ready/.test(e.message); }
+try { await as(HOST, `select public.approve_poster($1)`, [po1]); } catch (e) { notReady2 = /pick a background/.test(e.message); }
 check(notReady2, 'a poster still generating cannot be approved');
-await db.query(`update public.posters set status = 'ready' where id = $1`, [po1]);
+// #16 part 4: the agent stops at 'pick' with checked backgrounds; the host picks one and a template
+const drafts = JSON.stringify([{ url: 'u1', qa: { ok: false } }, { url: 'u2', qa: { ok: true } }]);
+await db.query(`update public.posters set status = 'ready', step = 'pick', drafts = $2::jsonb where id = $1`, [po1, drafts]);
+let noPick = false;
+try { await as(HOST, `select public.approve_poster($1)`, [po1]); } catch (e) { noPick = /pick a background/.test(e.message); }
+check(noPick, 'a ready poster without a picked background cannot be approved');
+let badPick = false, badTpl = false, refused5 = false;
+try { await as(HOST, `select public.choose_poster($1, 0, 'swiss')`, [po1]); } catch (e) { badPick = /checked backgrounds/.test(e.message); }
+try { await as(HOST, `select public.choose_poster($1, 1, 'comic')`, [po1]); } catch (e) { badTpl = /unknown template/.test(e.message); }
+try { await as(OTHER, `select public.choose_poster($1, 1, 'swiss')`, [po1]); } catch (e) { refused5 = /not found/.test(e.message); }
+check(badPick && badTpl && refused5, 'choose_poster refuses a failed background, an unknown template and a non-host');
+await as(HOST, `select public.choose_poster($1, 1, 'songket')`, [po1]);
+const [c1] = await rows(`select status, step, chosen, template from public.posters where id = $1`, [po1]);
+const fjobs = await rows(`select payload from public.jobs where kind = 'poster.design'`);
+check(c1.status === 'generating' && c1.step === 'final' && c1.chosen === 1 && c1.template === 'songket' && fjobs.length === 2,
+  'choosing a background queues the high-quality final');
+await db.query(`update public.posters set status = 'ready', step = 'done', image_url = 'final' where id = $1`, [po1]);
+await as(HOST, `select public.choose_poster($1, 1, 'riso')`, [po1]);
+const [c2] = await rows(`select status, template, image_url from public.posters where id = $1`, [po1]);
+check(c2.status === 'ready' && c2.template === 'riso' && c2.image_url === 'final', 'same background, new template: no redraw');
 let refused4 = false;
 try { await as(OTHER, `select public.approve_poster($1)`, [po1]); } catch (e) { refused4 = /not found/.test(e.message); }
 check(refused4, 'only the host can approve');

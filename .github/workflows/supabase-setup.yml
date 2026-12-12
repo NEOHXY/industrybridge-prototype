@@ -13,7 +13,7 @@ on:
     inputs:
       migrations:
         description: "Migration files to apply, comma separated (blank = none)"
-        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql"
+        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql,20261212000900_poster_templates.sql"
         required: false
       demo_inbox:
         description: "DEMO_INBOX address (blank = leave as is)"
@@ -181,12 +181,22 @@ jobs:
             select id from p" | jq -r '.[0].id')
           echo "poster $po for program $prog"
           fi
-          for i in $(seq 1 24); do
+          wait_poster() { for i in $(seq 1 24); do
             sleep 30
-            st=$(/tmp/sql.sh "select status, step, tries, headline_in_html from public.posters where id = '$po'" | jq -c '.[0]')
+            st=$(/tmp/sql.sh "select status, step, tries, chosen, template from public.posters where id = '$po'" | jq -c '.[0]')
             echo "$(date -u +%H:%M:%S) $st"
-            case "$st" in *'"ready"'*|*'"failed"'*) break;; esac
-          done
-          /tmp/sql.sh "select brief, drafts, image_url, image_model, qa, error from public.posters where id = '$po'" | jq '.[0]'
-          /tmp/sql.sh "select layers -> 'formats' -> 'square' as square from public.posters where id = '$po'" | jq -c '(.[0].square // [])[] | {role, text, color, size}'
+            case "$st" in *'"failed"'*|*'"done"'*|*'"pick"'*) break;; esac
+          done; }
+          wait_poster
+          # The demo stands in for the organiser: first clean background, the art director's template.
+          if /tmp/sql.sh "select step from public.posters where id = '$po'" | jq -e '.[0].step == "pick"' > /dev/null; then
+            /tmp/sql.sh "with c as (select id, program_id, is_demo, (select min(i - 1) from jsonb_array_elements(drafts) with ordinality as e(d, i) where (d -> 'qa' ->> 'ok')::boolean) as k from public.posters where id = '$po')
+              , u as (update public.posters p set chosen = c.k, template = coalesce(p.template, 'editorial'), status = 'generating', step = 'final' from c where p.id = c.id returning p.id)
+              insert into public.jobs (kind, payload) select 'poster.design', jsonb_build_object('poster_id', c.id, 'program_id', c.program_id, 'is_demo', c.is_demo) from c, u" > /dev/null
+            echo "picked a background; drawing the final"
+            wait_poster
+          fi
+          /tmp/sql.sh "select brief, drafts, chosen, template, image_url, image_model, qa, error from public.posters where id = '$po'" | jq '.[0]'
+          /tmp/sql.sh "select layers -> 'facts' as facts from public.posters where id = '$po'" | jq -c '.[0].facts'
+          echo "preview: https://industrybridge.netlify.app/poster/preview.html?poster=$po"
           /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 8" | jq -c '.[]'
