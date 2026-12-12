@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent graph · IndustryBridge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700&display=swap">
+<style>
+:root{--bg:#f3f3f0;--bg-2:#f7f7f4;--surface:#fff;--surface-2:#fafaf8;--line:#e4e4df;--line-2:#d3d3cc;--fg:#121210;--muted:#7f7f78;--dim:#a6a69f;--body-2:#3b3b36;
+  --moss:#7d9a45;--moss-deep:#5c7a2c;--moss-pale:#c3d697;--ok:#3d8a55;--ok-soft:rgba(61,138,85,.1);--warn:#a86a12;--warn-soft:rgba(214,150,40,.12);--bad:#b83a4b;--bad-soft:rgba(184,58,75,.08);
+  --font-display:"Inter Tight","Inter","Segoe UI",system-ui,sans-serif;--font-body:"Inter","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font-body)}
+.top{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--surface);flex-wrap:wrap}
+.top a.brand{font:700 16px var(--font-display);color:var(--fg);text-decoration:none}
+.top h1{font:600 15px var(--font-display);margin:0;color:var(--muted)}
+.top .sp{flex:1}
+.top select,.top input{height:34px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);font:inherit;font-size:13px;padding:0 8px}
+.top input{width:260px}
+main{padding:18px 22px;max-width:1240px;margin:0 auto}
+.gate{max-width:520px;margin:60px auto;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px}
+.gate a{color:var(--moss-deep);font-weight:600}
+.muted{color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">IndustryBridge</a><h1>Agent graph</h1><span class="sp"></span>
+  <label class="muted" for="scope">Show</label>
+  <select id="scope" aria-label="What to show">
+    <option value="30">Last 30 minutes</option><option value="120">Last 2 hours</option><option value="1440">Last 24 hours</option><option value="job">One request (job id)</option><option value="run">One agent run (run id)</option>
+  </select>
+  <input id="scope-id" type="text" placeholder="Paste a job or run id" aria-label="Job or run id" hidden>
+</header>
+<main id="main"><p class="muted">Loading…</p></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.js"></script>
+<script src="api.js"></script>
+<script src="agent-graph.js"></script>
+<script>
+/* Full-screen agent graph (T1.12 / #21). Opens as graph.html, graph.html?job=<id> or graph.html?run=<id>.
+   Who sees what is decided by the database: admins see every run and model call; a challenge owner or
+   program host sees the runs for their own challenge or program. */
+(async () => {
+  const main = document.getElementById('main'), sel = document.getElementById('scope'), idIn = document.getElementById('scope-id');
+  const qs = new URLSearchParams(location.search);
+  const gate = html => { main.innerHTML = `<div class="gate">${html}</div>`; };
+  if (!window.IB || !IB.api || !IB.agentGraph) { gate('Could not load the page. Check your connection and refresh.'); return; }
+  let session = null;
+  try { session = await IB.api.session(); } catch (e) { gate(e.message); return; }
+  if (!session) { gate('<p>Sign in first to see the agent graph.</p><p><a href="index.html#signin">Sign in on IndustryBridge</a>, then come back to this page.</p>'); return; }
+  let roles = [];
+  try { roles = await IB.api.roles(); } catch (e) {}
+  main.innerHTML = `${roles.includes('admin') ? '' : '<p class="muted">You see the runs for challenges or programs you own. Model calls and other requests are visible to admins only.</p>'}<div id="graph"></div>`;
+
+  const scopeOf = () => {
+    if (sel.value === 'job' || sel.value === 'run') return idIn.value.trim() ? { [sel.value]: idIn.value.trim() } : null;
+    return { recentMin: Number(sel.value) };
+  };
+  if (qs.get('job')) { sel.value = 'job'; idIn.value = qs.get('job'); }
+  else if (qs.get('run')) { sel.value = 'run'; idIn.value = qs.get('run'); }
+  idIn.hidden = !(sel.value === 'job' || sel.value === 'run');
+  const g = IB.agentGraph.mount(document.getElementById('graph'), { scope: scopeOf() || { recentMin: 30 } });
+  window.IB.graph = g;
+  const apply = () => {
+    idIn.hidden = !(sel.value === 'job' || sel.value === 'run');
+    const s = scopeOf(); if (!s) { idIn.focus(); return; }
+    g.setScope(s);
+    const u = new URL(location.href); u.searchParams.delete('job'); u.searchParams.delete('run'); if (s.job) u.searchParams.set('job', s.job); if (s.run) u.searchParams.set('run', s.run);
+    history.replaceState(null, '', u);
+  };
+  sel.addEventListener('change', apply);
+  idIn.addEventListener('change', apply);
+})();
+</script>
+</body>
+</html>
