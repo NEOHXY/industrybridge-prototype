@@ -99,5 +99,26 @@ const [{ create_program_from_plan: again }] = await as(HOST, `select public.crea
 check(again === progId, 'calling it twice returns the same program');
 await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
 
+// #16 part 3: posters
+let refused3 = false;
+try { await as(OTHER, `select public.request_poster($1)`, [progId]); } catch (e) { refused3 = /only the program host/.test(e.message); }
+check(refused3, 'request_poster refused for someone who does not host the program');
+const [{ request_poster: po1 }] = await as(HOST, `select public.request_poster($1, 'blue and gold')`, [progId]);
+const [{ request_poster: po2 }] = await as(HOST, `select public.request_poster($1)`, [progId]);
+check(po1 && po1 === po2, 'host can request a poster; a second request reuses the pending one');
+const pjobs = await rows(`select payload from public.jobs where kind = 'poster.design'`);
+check(pjobs.length === 1 && pjobs[0].payload.poster_id === po1, 'request queues one poster.design job');
+let notReady2 = false;
+try { await as(HOST, `select public.approve_poster($1)`, [po1]); } catch (e) { notReady2 = /not ready/.test(e.message); }
+check(notReady2, 'a poster still generating cannot be approved');
+await db.query(`update public.posters set status = 'ready' where id = $1`, [po1]);
+let refused4 = false;
+try { await as(OTHER, `select public.approve_poster($1)`, [po1]); } catch (e) { refused4 = /not found/.test(e.message); }
+check(refused4, 'only the host can approve');
+await as(HOST, `select public.approve_poster($1)`, [po1]);
+check((await rows(`select status from public.posters where id = $1`, [po1]))[0].status === 'approved', 'host approves a ready poster');
+await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+check((await rows(`select relname from pg_class where relname = 'posters' and relrowsecurity`)).length === 1, 'RLS on posters');
+
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
