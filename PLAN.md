@@ -411,13 +411,13 @@ Rule for every feature: **MCP reads, registered actions write** (the runtime ask
 
 **Constraints:** about 6–8 calls run in parallel, the most likely place to hit the per-minute limit, so `llm()` runs at most 3 at a time. Poster images: see the poster pipeline below. Facts such as dates, prizes and sponsor names must come from `search_library` or the organiser, never invented; a draft is never published without the organiser's action. The `sponsor-scout` peer part waits for Phase 2. Week 1 (about 1.5 days).
 
-**Poster pipeline (part of 8.7.4): five agents**
+**Poster pipeline (part of 8.7.4): designed templates + code-drawn backgrounds** (changed 12 Dec 2026: AI-drawn headlines kept failing QA, and celine found the AI backgrounds ugly, so templates and code backgrounds are the default)
 
-1. **art\_director** reads the program and the organiser's wishes; outputs a design brief: layout, palette (from sponsor brand colours), style, image prompt, and which words the image model draws (headline and tagline, at most 4–5 English words) versus which go in as HTML (dates, prize, link, sponsor names). Model: `ib:design`.
-2. **title\_artist** draws background and headline together: 3 drafts with FLUX.2 klein 4B; after QA passes, the chosen draft is re-rendered as the final with Leonardo Phoenix 1.0. Chinese headlines use Qwen-Image if a ModelScope account is available, otherwise HTML.
-3. **decorator** adds SVG icons and shapes (Lucide/Tabler, open licence). Sponsor logos are only the uploaded originals, never generated.
-4. **typesetter** sets the small text in HTML: colours and font picked to match the image (Google Fonts, free licence), auto-fit sizes, safe area, contrast backing when needed.
-5. **qa\_reviewer** renders the poster to PNG in the browser, then: code checks (contrast WCAG 4.5:1, nothing outside the frame, every fact equals the database); a vision model (`ib:public-bulk` vision: Gemini flash-lite, fallback Cloudflare Llama vision) reads the drawn words and compares them letter by letter with the brief, and flags stray garbled text, text over the main subject or unsafe content. A failure goes back to the agent at fault (new seed, new backing, new layout); at most 3 tries, then the headline falls back to HTML. The organiser approves the final.
+1. **art\_director** reads the program and the organiser's wishes; outputs a brief: headline, tagline, kicker, palette (from sponsor brand colours), one of 5 templates, the scene and up to 4 icons. Model: `ib:design`.
+2. **background** gives 3 code-drawn backgrounds that suit the template, from `poster/backgrounds.js` (aurora glow, Bauhaus shapes, contour lines, isometric blocks, halftone dots, songket weave, layered waves): instant, palette-matched, never any stray text, no image quota. Only if the organiser asks (`request_ai_backgrounds`, once per poster) does FLUX.2 klein also draw text-free scene backgrounds in the template's style.
+3. **qa\_reviewer** (vision, `ib:vision`) rejects any AI background with drawn text, letter-like marks or unsafe content; a rejected one is redrawn with a stricter prompt, at most 6 draws.
+4. **The organiser** picks one background and one template in `poster/preview.html` (`choose_poster`). The 5 templates (Swiss grid, Editorial, Risograph, Bold block, Songket modern) are in `poster/templates.js`. Every word is real HTML text: always spelt right, editable, facts straight from the database, auto-fitted, WCAG contrast, checked in the browser for clipping before export.
+5. **final**: an AI pick is re-rendered by Leonardo Phoenix 1.0 (same prompt and seed) and checked again; if it fails, the draft is kept. Then the organiser approves (`approve_poster`).
 
 One set of layers exports to IG square, story and A4 sizes, and the HTML text stays editable.
 
