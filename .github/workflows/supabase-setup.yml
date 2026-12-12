@@ -225,8 +225,8 @@ jobs:
           /tmp/sql.sh "select code, score, fit_topic, fit_recent, fit_capacity, left(evidence, 220) as evidence from public.candidates where challenge_id = '$CH' order by solver_type, rank" | jq -c '.[]'
 
           # the client ticks the top 2 experts; the demo also ticks DX03 (opted out) to show the Guardian block
-          /tmp/sql.sh "insert into public.candidates (challenge_id, solver_type, expert_id, rank, score, evidence, is_demo)
-            select '$CH', 'expert', id, 99, 50, 'Demo: opted-out expert ticked to show the Guardian', true from public.experts where code = 'DX03'
+          /tmp/sql.sh "insert into public.candidates (code, challenge_id, solver_type, expert_id, rank, score, evidence, is_demo)
+            select 'CH001-DX03', '$CH', 'expert', id, 99, 50, 'Demo: opted-out expert ticked to show the Guardian', true from public.experts where code = 'DX03'
             on conflict (challenge_id, expert_id) do nothing;
             insert into public.invitations (candidate_id, selected)
             select id, true from (select id from public.candidates where challenge_id = '$CH' and solver_type = 'expert' order by (rank = 99), rank limit 2) a
