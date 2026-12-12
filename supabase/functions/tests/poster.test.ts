@@ -5,7 +5,7 @@ import { MemoryStore } from "../_shared/llm/store.ts";
 import { createImage, IMAGE_MODELS } from "../_shared/llm/image.ts";
 import { MemoryJobsStore, runWorker } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
-import { cleanBrief, codeQa, contrast, drawable, factsFrom, norm, typeset } from "../_shared/agents/poster.ts";
+import { cleanBrief, codeQa, contrast, drawable, drawPrompt, factsFrom, norm, typeset, yes } from "../_shared/agents/poster.ts";
 import type { Db } from "../_shared/db.ts";
 
 const KEYS: Record<string, string> = { GROQ_API_KEY: "k", GEMINI_API_KEY: "k", CF_API_TOKEN: "t", CF_ACCOUNT_ID: "a" };
@@ -138,4 +138,9 @@ Deno.test("poster.design: second try passes after one misread", async () => {
   await drain(w);
   assertEquals([w.poster.status, w.poster.tries, w.poster.headline_in_html], ["ready", 2, false]);
   assert(w.poster.qa.some((q: any) => q.ok === false && /MELAKKA/.test(q.detail)));
+});
+
+Deno.test("qa_reviewer: loose yes/no fields (a model wrote the garbled text into a boolean), no text-bearing objects in prompts", () => {
+  assertEquals([yes(true), yes(false), yes("false"), yes("No"), yes(""), yes("fnovdah ievs"), yes("true")], [true, false, false, false, false, true, true]);
+  assert(/No screens, monitors, signs/.test(drawPrompt(cleanBrief(BRIEF, "x"), true)));
 });
