@@ -9,7 +9,7 @@
 //   * *_ref / *_code columns are swapped for the uuid of that person or row
 //   * values are normalised to the schema's allowed values; extra information goes to the extra columns
 //     added in 20261212000200 (programs.venue, team_members.position, user_prefs.alert_frequency…)
-// Embeddings are not made here yet: they wait for the Gemini key (T0.4, celine).
+// Embeddings: the seed queues one `embed.experts` job; celine's jobs worker (T1.3) makes them through llm.embed().
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -231,6 +231,14 @@ select public.register_solo(${lit(pid)}) where not exists (select 1 from public.
   }
   sql(`select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);\n`);
 }
+
+// ---------- embeddings: queue celine's embed.experts job (T1.3, #38); the jobs worker fills expert_embeddings ----------
+// It only re-embeds experts whose text changed (fingerprint), so queueing it on every seed run is safe.
+sql(`-- embeddings for the expert index: picked up by the jobs worker (one queued job at a time)
+insert into public.jobs (kind, payload)
+select 'embed.experts', '{}'::jsonb
+where not exists (select 1 from public.jobs where kind = 'embed.experts' and status in ('queued', 'running'));
+`);
 
 sql('commit;');
 fs.mkdirSync(path.dirname(outFile), { recursive: true });

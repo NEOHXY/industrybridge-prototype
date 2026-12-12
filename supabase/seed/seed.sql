@@ -318,4 +318,9 @@ select set_config('request.jwt.claim.sub', 'c1ac10b6-4aaf-5a8f-81a9-6853ded95c62
 select public.register_solo('77611c6d-aa86-5adf-88fe-005f0eb190d9') where not exists (select 1 from public.team_members where program_id = '77611c6d-aa86-5adf-88fe-005f0eb190d9' and user_id = 'c1ac10b6-4aaf-5a8f-81a9-6853ded95c62');
 select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
 
+-- embeddings for the expert index: picked up by the jobs worker (one queued job at a time)
+insert into public.jobs (kind, payload)
+select 'embed.experts', '{}'::jsonb
+where not exists (select 1 from public.jobs where kind = 'embed.experts' and status in ('queued', 'running'));
+
 commit;
