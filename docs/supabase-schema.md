@@ -118,6 +118,8 @@ Roles in `user_roles.role`: `student`, `mentor`, `client`, `expert`, `partner`, 
 | `engagements` | id, challenge_id, proposal_id, solver_type, solver_name, lead_email, agreement_type, agreement_status, start_date, end_date, status, milestones jsonb, client_rating, solver_rating | Engagements |
 | `engagement_members` | id, engagement_id, user_email, member_role, status | EngagementMembers |
 | `qna` | id, challenge_id, proposal_id, asked_by, question, answer, answered_by, answered_at | QnA |
+| `funding_facts` | challenge_id (pk), facts jsonb (sector, sales band, stage, staff, years, malaysian, big_group, product, other_grant, kwh), saved_by, updated_at | – (PLAN.md 8.10; only the company and admins read it) |
+| `funding_drafts` | id, challenge_id, proposal_id, scheme (pprn/crest/smart_tech_up/pemacu), status (writing/ready/failed), draft jsonb, error, asked_by, finished_at | – (PLAN.md 8.10) |
 | `optouts` | id, email, scope (all/topic), topic, reason | OptOut |
 
 ### 3.9 Expert index

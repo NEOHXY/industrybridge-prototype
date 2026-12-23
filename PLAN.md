@@ -292,6 +292,7 @@ A change to `challenges.status` enqueues a job.
 | Comparing → Selecting | S4 Proposal Analyst | ai\_score, strengths, gaps, questions, summary | compareProposals |
 | Negotiating | counter-offer notice | email; solver accepts, revises or withdraws | notifyCounter |
 | Engaged | Project Planner | engagement with milestones; emails to all bidders | startProject |
+| Shortlisted to Engaged | funding rules in code, then the Funding Writer (8.10), when the client asks for it | funding\_facts, funding\_drafts | funding hint of briefChallenge |
 
 **Bridge Match status flow**
 
@@ -555,6 +556,59 @@ brief ─▶ Hunt Lead ─┬▶ Scout, lane 1 ─┐
 **How we know it works:** tests with fake pages for every rule above (an invented site, an invented quote, a page with orders in it, a private address, a problem word in a search), and live runs on the snack packaging problem, a wastewater problem and one that no company should win.
 
 **Later:** remind an admin to look at new finds; look again at old finds every 90 days; the same crew for experts outside OpenAlex.
+
+### 8.10 Funding step: which government money can this project apply for
+
+Added 24 Dec 2026. A company that has picked a solver often stops at the price. Malaysia has schemes that pay for exactly this kind of project (a university researcher, or a machine from a solution company), but the rules are spread over many PDFs, half of the rounds are closed, and the forms are long. This step answers three questions on the same page as the bids: **what could I get, is it open, and what do I write.**
+
+**The flow**
+
+| # | When | Who | What happens |
+| --- | --- | --- | --- |
+| 1 | Brief is written | code in the Scoper | fills `funding_hint` ("May qualify for: …") from the route and the topic. No model call, and the hint is in no prompt |
+| 2 | Shortlisted, or bids are in | the company | answers one short form: sector, yearly sales, people, years, how far the solution is, and four ticks. It is kept, and offered again for the next problem |
+| 3 | At once, on the page | code: `_shared/funding.js` | checks every scheme against the form, the topic and the solver. Verdict: **fits**, **check first** or **does not fit**, each with its reason, the state of the round today, and the split of the price: grant and own money |
+| 4 | Before choosing | the company | switches between the bids. The money changes with the solver: a university route and a machine route open different schemes |
+| 5 | One press | Funding Writer (one model call) | writes the first draft of the application from the brief and the bid, with a list of what is still missing |
+| 6 | Draft ready | code | a comment on the Jira work item, if the problem came from Jira |
+| 7 | Outside IndustryBridge | the company and the university | read the official page, fill in the official form, send it. **IndustryBridge sends nothing to an agency** |
+
+```
+brief ─▶ hint ─▶ shortlist ─▶ bids ─┬▶ facts form ─▶ rules in code ─▶ fits / check first / does not fit ─▶ pick solver ─▶ sign
+                                    │                     ▲                          │
+                                    └── solver, price ────┘                          └▶ Funding Writer ─▶ draft ─▶ Jira comment
+```
+
+It comes **before** "Select" on purpose, and stays after it. A grant may not pay for work that was done before its own agreement (PEMACU 2.0 says so in 12.3.2), so a company has to know before it signs.
+
+**The schemes** (every rule has a link to its official page and the day it was read: 23 Dec 2026)
+
+| Scheme | For | What it pays | Round |
+| --- | --- | --- | --- |
+| [PPRN 2.0](https://epprn.mohe.gov.my/), Ministry of Higher Education | a university researcher improves a product or process, TRL 6 or higher | micro 90% up to RM50,000; small 70% up to RM150,000; medium 50% up to RM250,000; large 30% up to RM350,000 | two rounds in 2026, last closed 30 Apr; 2027 not announced |
+| [CREST RDCI](https://crest.my/crest-rdci-request-for-proposal/) | company and university, eight semiconductor areas, TRL 5 or higher | matching grant; the older FAQ says industry pays at least half | **open 17 Dec 2026 to 15 Jan 2027** |
+| [Double tax deduction, Section 34B](https://umresearch.um.edu.my/wp-content/uploads/2026/06/UM_Section34B_DTD_Pamphlet.html) | contract research at an approved university | the company deducts the amount twice | any time |
+| [Smart Tech-Up](https://smarttechup.sirim.my/), SIRIM and MITI | a manufacturer installs Industry 4.0 technology | up to 50%, at most RM500,000 | dates not published |
+| [Automation Capital Allowance](https://www.mida.gov.my/wp-content/uploads/2024/08/01-Guideline-for-New-Automation-CA_as-at-20.8.2024.pdf), MIDA | buying automation machines | 200% allowance on the first RM10 million a year | until 31 Dec 2027 |
+| [Dana PEMACU 2.0, TeD](https://sdb.mosti.gov.my/), MOSTI | SMEs and start-ups with a working prototype, TRL 4 to 7 | up to RM4 million, 85% | last round closed 19 June 2026 |
+| [EACG](https://www.seda.gov.my/energy-demand-management-edm/energy-audit-conditional-grant-commercial-building/), SEDA | energy audit of a site above 100,000 kWh a month | the audit, up to RM100,000 for a factory | first come, first served |
+| MDEC AI and automation fund | 4,000 small firms | RM30 million in all | announced in [Budget 2027](https://www.mof.gov.my/portal/en/news/speech/speech-the-fifth-madani-budget-2027), no rules yet |
+| [SAG MADANI](https://www.mida.gov.my/?p=157695), MIDA | automation | – | closed since 15 Dec 2023, shown so that nobody waits for it |
+
+Left out: money for start-ups that sell their own technology (Cradle CIP, MOSTI commercialisation), loans and guarantees (GTFS), training levies (HRD Corp) and closed schemes that no longer fit (DIAF-ESG, Geran Digital PMKS).
+
+**Rules behind the design**
+
+- **Code decides, not a model.** Eligibility, dates and money come from one file, `supabase/functions/_shared/funding.js`. The page, the agent and the tests all read it. A round that ends on 15 January shows as closed on 16 January without a new version.
+- **"Check first" is an answer.** Where the official text leaves room (is a circuit board factory "semiconductor"?), the page says so and names who to ask. It never turns a maybe into a yes.
+- **No verdict without a reason and a link.** Every scheme that does not fit also says why, in one sentence.
+- **The writer cannot invent numbers.** Amounts and weeks are added by code from the bid. Every other number in the draft must appear in the brief, the bid or the form; if not, code replaces it with "[number to confirm]" and adds it to the list of open points.
+- **The writer is refused for a scheme that does not fit.** The server checks again before it asks the model. One draft at a time for each problem, 6 a day for each problem and 30 a day for everybody.
+- **Private stays private.** The company's name is not in the prompt, the call is `ib:confidential` (8.8), and only the company and admins can read the form and the drafts. Solvers see only the hint in the brief.
+
+**Where it runs:** job `funding.draft` (agent `funding_writer`), tables `funding_facts` and `funding_drafts`, functions `save_funding_facts` and `request_funding_draft`, migration `20261224600000_funding.sql`. In the trial the same code runs in the browser.
+
+**Keeping it true:** the schemes change every few months. `CHECKED` in `funding.js` is shown on the page, and after 120 days the page says that the rules may be old. Next step after the hackathon: a monthly job that opens the official pages and tells an admin what changed.
 
 ## 09 / Frontend
 
