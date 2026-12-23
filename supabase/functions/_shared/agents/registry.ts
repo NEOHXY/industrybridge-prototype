@@ -8,6 +8,7 @@ import { BRIDGE_AGENTS } from "./bridge.ts";
 import { teamBuilder } from "./team_builder.ts";
 import { AUDITOR_AGENTS } from "./auditor.ts";
 import { NEGOTIATION_AGENTS } from "./negotiation.ts";
+import { JIRA_AGENTS } from "./jira_notify.ts";
 
 export const dummyEcho: AgentDef = {
   name: "dummy_echo",
@@ -33,4 +34,5 @@ export const AGENTS: Record<string, AgentDef> = {
   "hall.teams": teamBuilder,
   ...NEGOTIATION_AGENTS,
   ...AUDITOR_AGENTS,
+  ...JIRA_AGENTS,
 };

@@ -28,3 +28,7 @@ verify_jwt = false
 # Twilio calls it (incoming-call webhook + ConversationRelay WebSocket): checked with X-Twilio-Signature instead.
 [functions.voice]
 verify_jwt = false
+
+# Jira Automation calls it with its own token; the shortlist page sends a signed client link. The function checks both.
+[functions.jira-bridge]
+verify_jwt = false
