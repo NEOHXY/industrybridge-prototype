@@ -75,10 +75,12 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];
       };
-      if (!k.length) return { link, label: "", text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. Open it to students as a hackathon, or add detail to the work item and send it again: ${link}` };
+      // a problem that students cannot solve (a new factory floor) is not offered to them: the Router's own score decides
+      const students = ((await one("challenge_briefs", `challenge_id=eq.${ch}&select=track_open`))?.track_open ?? 50) >= 50;
+      if (!k.length) return { link, label: "", text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. ${students ? "Open it to students as a hackathon, let the agents look for a company on the web," : "Let the agents look for a company on the web,"} or add detail to the work item and send it again: ${link}` };
       const best = Math.max(...k.map((x) => x.score ?? 0));
       return { link, text: ["IndustryBridge expert shortlist", ...list("expert", "University experts"), ...list("partner", "Solution companies"), "",
-        best < WEAK && `Nobody fits well: the best match is ${best} out of 100. You can open the problem to students as a hackathon instead.`,
+        best < WEAK && `Nobody fits well: the best match is ${best} out of 100. ${students ? "You can open the problem to students as a hackathon instead, or let the agents look for a company on the web." : "The agents can look for a company on the web instead."}`,
         `Nobody has been contacted. ${best < WEAK ? "Choose here" : "Tick who to invite here"}: ${link}`].filter((x) => x !== false).join("\n") };
     }
     // the partner hunt (20261224500000_partner_hunt.sql): companies the agents found on the web. Shown, never written to.
