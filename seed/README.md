@@ -8,12 +8,12 @@ This folder is the demo data for the rebuild (PLAN.md M6 / T0.8). It is written 
 | --- | --- | --- | --- |
 | `people.json` | 12 students, 1 mentor, 1 organiser, 1 client user | **fictional** | written for the demo |
 | `programs.json` | 6 programs, 3 teams and 3 submissions (P005), 1 Meetup Hall room, hall records, mentor slots | **fictional** | written for the demo |
-| `challenge.json` | 1 factory challenge CH001, its company, 3 demo experts, 2 demo partners, staged bids, an answer key | **fictional** | written for the demo |
-| `experts.json` | 8 researchers at Malaysian universities, 24 of their papers | **real, public** | OpenAlex (CC0), fetched by `tools/fetch_openalex_experts.py`; each row has `_source_url` |
-| `partners.json` | 7 Malaysian machine-vision / Industry 4.0 solution companies (Penang, Selangor) | **real, public** | each company's own website; each row has `_source_url` |
+| `challenge.json` | 1 factory challenge CH001, its company, 8 demo experts (DX04 to DX08 cover food, wastewater, energy, moulding and corrosion), 2 demo partners, staged bids, an answer key | **fictional** | written for the demo |
+| `experts.json` | 94 researchers at Malaysian universities and research boards, 361 of their papers, in 17 areas factories ask about | **real, public** | OpenAlex (CC0), fetched by `tools/fetch_openalex_experts.py`; each row has `_source_url` |
+| `partners.json` | 22 Malaysian solution companies: machine vision, automation, food equipment, cold chain, energy, wastewater, air pollution, corrosion, moulds | **real, public** | company sites, Invest Penang, MIDA, exhibitor lists; each row has `_source_url` |
 | `library.json` | 12 past hackathons in Malaysia (2023–2026), 10 sponsors the sources name, 11 topics; plus H013 = the fictional P006 archived | **real, public** | organiser pages, Devpost, news; each row has `source_url` |
 
-Fictional names carry "(demo)", "(fictional)" or a `.test` email, so nobody mistakes them for real. Real people and companies are only **shown** (profile, shortlist with evidence). They are never invited, emailed, made to bid, or given an agent in the demo: they have not opted in (PLAN 8.7.1). Every invite, bid and negotiation goes to the fictional solvers DX01, DX02, DP01, DP02.
+Fictional names carry "(demo)", "(fictional)" or a `.test` email, so nobody mistakes them for real. Real people and companies are only **shown** (profile, shortlist with evidence). They are never invited, emailed, made to bid, or given an agent in the demo: they have not opted in (PLAN 8.7.1). No email address is stored for them, and the database refuses one until they join (`20261224300000_public_records_no_mail.sql`). Every invite, bid and negotiation goes to the fictional solvers (DX…, DP…).
 
 ## The story (reads end to end)
 
@@ -95,5 +95,5 @@ The live agent graph is on screen through Acts 2–5.
 
 ## Updating the real data
 
-- Experts: `python seed/tools/fetch_openalex_experts.py` rewrites `experts.json` with fresh counts. Picks and search terms are at the top of the script.
+- Experts: `python seed/tools/fetch_openalex_experts.py` adds new picks to `experts.json`; with `--refresh` it fetches every row again. Picks and search terms are at the top of the script.
 - Partners and library: edit the JSON by hand; keep a `source_url` for every row and paraphrase, don't copy text from the source.

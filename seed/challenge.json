@@ -43,11 +43,56 @@
       "h_index": 9, "citations": 310, "works_count": 22, "students_supervised": 4, "industry_grants": 1,
       "claimed_by_ref": null, "open_to_industry": false, "hidden": false, "source": "demo", "is_demo": true,
       "_real_person": false
+    },
+    {
+      "code": "DX04", "name": "Dr. Tan Mei Xin (demo expert)", "title": "Senior Lecturer (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Food packaging and shelf life", "Snack frying and drying", "Cold chain temperature control"],
+      "email": "dx04@demo.industrybridge.test", "profile_url": null, "openalex_id": null, "h_index": 16, "citations": 940, "works_count": 52, "students_supervised": 8, "industry_grants": 4,
+      "claimed_by_ref": null, "open_to_industry": true, "hidden": false, "source": "demo", "is_demo": true, "_real_person": false,
+      "_agent_rules": {"topics": ["food packaging", "shelf life", "frying", "drying", "cold chain"], "floor_price_rm": 35000, "may_answer_questions": true, "paused": false}
+    },
+    {
+      "code": "DX05", "name": "Dr. Nurul Izzah Rahim (demo expert)", "title": "Senior Lecturer (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Industrial wastewater treatment", "Palm oil mill effluent", "Chemical process control"],
+      "email": "dx05@demo.industrybridge.test", "profile_url": null, "openalex_id": null, "h_index": 18, "citations": 1120, "works_count": 61, "students_supervised": 10, "industry_grants": 5,
+      "claimed_by_ref": null, "open_to_industry": true, "hidden": false, "source": "demo", "is_demo": true, "_real_person": false,
+      "_agent_rules": {"topics": ["wastewater", "effluent", "process control"], "floor_price_rm": 38000, "may_answer_questions": true, "paused": false}
+    },
+    {
+      "code": "DX06", "name": "Ir. Dr. Kavitha Subramaniam (demo expert)", "title": "Associate Professor (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Factory energy saving", "Machine condition monitoring", "Compressed air and boilers"],
+      "email": "dx06@demo.industrybridge.test", "profile_url": null, "openalex_id": null, "h_index": 20, "citations": 1380, "works_count": 74, "students_supervised": 12, "industry_grants": 6,
+      "claimed_by_ref": null, "open_to_industry": true, "hidden": false, "source": "demo", "is_demo": true, "_real_person": false,
+      "_agent_rules": {"topics": ["energy", "maintenance", "vibration"], "floor_price_rm": 40000, "may_answer_questions": true, "paused": false}
+    },
+    {
+      "code": "DX07", "name": "Dr. Wong Jia Hao (demo expert)", "title": "Lecturer (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Injection moulding", "Rubber and nitrile gloves", "Polymer processing"],
+      "email": "dx07@demo.industrybridge.test", "profile_url": null, "openalex_id": null, "h_index": 12, "citations": 560, "works_count": 34, "students_supervised": 6, "industry_grants": 3,
+      "claimed_by_ref": null, "open_to_industry": true, "hidden": false, "source": "demo", "is_demo": true, "_real_person": false,
+      "_agent_rules": {"topics": ["moulding", "plastics", "rubber", "gloves"], "floor_price_rm": 32000, "may_answer_questions": true, "paused": false}
+    },
+    {
+      "code": "DX08", "name": "Dr. Farid Iskandar (demo expert)", "title": "Senior Lecturer (fictional)", "university": "Demo Research Lab (fictional)",
+      "faculty": null, "department": null, "fields": ["Corrosion and coatings", "Welding and machining", "Tool wear"],
+      "email": "dx08@demo.industrybridge.test", "profile_url": null, "openalex_id": null, "h_index": 15, "citations": 870, "works_count": 49, "students_supervised": 7, "industry_grants": 4,
+      "claimed_by_ref": null, "open_to_industry": true, "hidden": false, "source": "demo", "is_demo": true, "_real_person": false,
+      "_agent_rules": {"topics": ["corrosion", "welding", "machining"], "floor_price_rm": 36000, "may_answer_questions": true, "paused": false}
     }
   ],
   "publications": [
     {"expert_ref": "DX01", "title": "Demo paper: Few-label anomaly detection for AOI images", "year": 2025, "venue": "Demo Journal (fictional)", "citations": 12, "doi": null, "is_demo": true},
-    {"expert_ref": "DX02", "title": "Demo paper: Bridging failures in fine-pitch QFP reflow", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 30, "doi": null, "is_demo": true}
+    {"expert_ref": "DX02", "title": "Demo paper: Bridging failures in fine-pitch QFP reflow", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 30, "doi": null, "is_demo": true},
+    {"expert_ref": "DX04", "title": "Demo paper: Keeping fried snack chips crisp with low-moisture packaging", "year": 2025, "venue": "Demo Journal (fictional)", "citations": 18, "doi": null, "is_demo": true},
+    {"expert_ref": "DX04", "title": "Demo paper: Shelf life of chilled seafood under cold chain breaks", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 11, "doi": null, "is_demo": true},
+    {"expert_ref": "DX05", "title": "Demo paper: Coagulant dosing control for factory effluent", "year": 2025, "venue": "Demo Journal (fictional)", "citations": 21, "doi": null, "is_demo": true},
+    {"expert_ref": "DX05", "title": "Demo paper: Early warning of process upsets in a chemical plant", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 14, "doi": null, "is_demo": true},
+    {"expert_ref": "DX06", "title": "Demo paper: Finding compressed air leaks from motor energy data", "year": 2025, "venue": "Demo Journal (fictional)", "citations": 16, "doi": null, "is_demo": true},
+    {"expert_ref": "DX06", "title": "Demo paper: Bearing fault warning with low-cost vibration sensors", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 27, "doi": null, "is_demo": true},
+    {"expert_ref": "DX07", "title": "Demo paper: Cutting warpage in injection moulded parts with fewer trials", "year": 2025, "venue": "Demo Journal (fictional)", "citations": 9, "doi": null, "is_demo": true},
+    {"expert_ref": "DX07", "title": "Demo paper: Pinholes in nitrile gloves and the dipping line", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 13, "doi": null, "is_demo": true},
+    {"expert_ref": "DX08", "title": "Demo paper: Coating choice for pipes in a humid factory", "year": 2025, "venue": "Demo Journal (fictional)", "citations": 10, "doi": null, "is_demo": true},
+    {"expert_ref": "DX08", "title": "Demo paper: Tool wear prediction for small machine shops", "year": 2024, "venue": "Demo Journal (fictional)", "citations": 19, "doi": null, "is_demo": true}
   ],
   "partners": [
     {
