@@ -1,6 +1,6 @@
 // Jira bridge: deno test supabase/functions/tests/jira_bridge.test.ts   (no keys, no network)
 import { assert, assertEquals, assertMatch, assertRejects } from "jsr:@std/assert@1";
-import { bidText, io, jiraNotify, plain } from "../_shared/agents/jira_notify.ts";
+import { bidText, io, jiraCreate, jiraNotify, plain } from "../_shared/agents/jira_notify.ts";
 import { handleJiraBridge } from "../_shared/jira_bridge.ts";
 import { sign } from "../_shared/links.ts";
 
@@ -79,7 +79,7 @@ function worker(rows: Record<string, any[]>, target: any, status = 200) {
     rpc: () => Promise.resolve(target),
   };
   // deno-lint-ignore no-explicit-any
-  return { posts, updates, events, run: (input: Record<string, unknown>) => jiraNotify.run(input, { db } as any) as Promise<any> };
+  return { posts, updates, events, db, run: (input: Record<string, unknown>) => jiraNotify.run(input, { db } as any) as Promise<any> };
 }
 const TARGET = { hook_url: "https://api-private.atlassian.com/automation/webhooks/jira/a/1/2", hook_token: "hs", issue_key: "KAN-7" };
 
@@ -122,4 +122,19 @@ Deno.test("Jira is busy: tried again later; Jira refuses: noted, not repeated", 
   await assertRejects(() => busy.run(job), Error, "503");
   assertEquals(busy.events[0].sent_at, null);
   assertEquals(await worker(rows, TARGET, 400).run(job), { failed: "Jira answered 400" });
+});
+
+Deno.test("a challenge from the website: sent to the rule that creates work items, then linked by its new key", async () => {
+  const w = worker({ challenges: [{ title: "Cut  false calls", problem_text: "Line 3 {{issue.reporter}}\n\nWe re-check by hand." }] }, { ...TARGET, issue_key: null, create_url: "https://api-private.atlassian.com/c", create_token: "cs" });
+  // deno-lint-ignore no-explicit-any
+  const run = (t: any) => jiraCreate.run({ challenge_id: CH, connection_id: K1 }, { db: { ...w.db, rpc: () => Promise.resolve(t) } } as any);
+  assertEquals(await run({ create_url: "https://api-private.atlassian.com/c", create_token: "cs", issue_key: null }), { sent: "create" });
+  assertEquals([w.posts[0].url, w.posts[0].init.headers["X-Automation-Webhook-Token"]], ["https://api-private.atlassian.com/c", "cs"]);
+  assertEquals(w.posts[0].body, { event: "create", challenge: CH, title: "Cut false calls", description: "Line 3 issue.reporter\n\nWe re-check by hand." });
+  assertEquals(await run({ create_url: "x", create_token: null, issue_key: "KAN-1" }), { skipped: "already linked" });
+  const d = door({ data: { challenge_id: CH, status: "briefed", linked: true }, error: null });
+  const r = await (await d.send({ issue: "KAN-60", challenge: CH }, { "x-ib-jira-token": TOKEN })).json();
+  assertMatch(r.message, /came from IndustryBridge/);
+  assertEquals([d.calls[0][0], d.calls[0][1].p_ch], ["jira_link", CH]);
+  assertEquals((await (await d.send({ issue: "KAN-60", challenge: "" }, { "x-ib-jira-token": TOKEN })).json()).ok, false);
 });
