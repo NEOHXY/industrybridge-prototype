@@ -24,3 +24,7 @@ verify_jwt = false
 # Trust card (T2.6, #28): visitors ask for a peer's trust card without a login; it only reads/writes the pin log.
 [functions.ib-trust]
 verify_jwt = false
+
+# Twilio calls it (incoming-call webhook + ConversationRelay WebSocket): checked with X-Twilio-Signature instead.
+[functions.voice]
+verify_jwt = false
