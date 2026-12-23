@@ -5,7 +5,7 @@ import { MemoryStore } from "../_shared/llm/store.ts";
 import { PROVIDERS } from "../_shared/llm/config.ts";
 
 const KEYS: Record<string, string> = { GROQ_API_KEY: "g", CF_API_TOKEN: "c", CF_ACCOUNT_ID: "acc", GEMINI_API_KEY: "x" };
-const ORIGIN = "https://industrybridge.netlify.app";
+const ORIGIN = "https://neohxy.github.io";
 
 function req(body: unknown, init: { origin?: string; ip?: string; path?: string; method?: string } = {}) {
   return new Request(`https://x.supabase.co/functions/v1/agent-llm${init.path ?? "/chat/completions"}`, {

@@ -98,7 +98,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <h2 id="01-in-short">01 / In short</h2>
 <ul>
 <li><strong>Goal:</strong> rebuild IndustryBridge as a normal standalone web app with its own database, login and AI agents, keeping only the existing HTML pages (index.html and the bridge pages). AppSheet, Google Sheets, Apps Script and Make are not migrated: they are switched off at the end, and nothing from them is kept running or kept compatible.</li>
-<li><strong>Target stack:</strong> a static frontend on Netlify, plus Supabase for everything else: Postgres, Google login, Storage, Edge Functions and pg_cron. All AI calls run server-side through one shared <code>llm()</code> helper (Gemini first, Groq as backup).</li>
+<li><strong>Target stack:</strong> a static frontend on GitHub Pages, plus Supabase for everything else: Postgres, Google login, Storage, Edge Functions and pg_cron. All AI calls run server-side through one shared <code>llm()</code> helper (Gemini first, Groq as backup).</li>
 <li><strong>Size of the job:</strong> most of the work is building the backend the HTML pages need (the features behind roughly 400 AppSheet actions and 220 formula columns) and rewriting the agents in TypeScript, using the 2,600 lines of Apps Script only as a reference. Data is not migrated; a seed script loads a chosen demo dataset.</li>
 <li><strong>Order:</strong> schema and demo seed first. Then the API the bridge pages need. Then the agents and scheduled jobs. Then wire index.html and add the screens that only existed in AppSheet.</li>
 <li><strong>Effort:</strong> about 5 weeks for one person full time (Phases 0 to 5 in section 10). With 3 people working in parallel after M10, about 2 to 3 weeks.</li>
@@ -1191,7 +1191,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <ul>
 <li><strong>Grounded capabilities:</strong> read tools come from our MCP servers (8.7), writes are registered same-site actions that call Supabase RPCs, e.g. <code>search_programs</code>, <code>search_experts</code> (pgvector), <code>create_challenge</code>, <code>shortlist</code>, <code>draft_invite</code>, <code>save_proposal</code>. Every write asks the user to confirm first, as the spec requires.</li>
 <li><strong>Router and keys:</strong> the site default goes through our Edge Function proxy (rate-limited), so visitors need no key. BYOK is optional and stays in localStorage; it is never sent to peers or put in prompts.</li>
-<li><strong>Peer network:</strong> a small <code>sponsor-scout</code> network on a second free origin (another Netlify site) that ranks sponsors from the library data. It shows cross-site loading, consent before contact, and that the peer never gets the key or private fields.</li>
+<li><strong>Peer network:</strong> a small <code>sponsor-scout</code> network at a second address (<code>peers/sponsor-scout/</code>, on GitHub Pages) that ranks sponsors from the library data. It shows cross-site loading, consent before contact, and that the peer never gets the key or private fields.</li>
 <li><strong>Spec checks to show in the video:</strong> two-agent network from HTTPS; run with the default router; an internal agent plus one action; load the peer after approval; peer gets no key and no <code>sly_data</code>; visible errors for a bad network, a cycle, over-budget and a denied origin.</li>
 <li><strong>Split of work:</strong> the browser network is the interactive face (ask, brief, shortlist, compare). Scheduled and slow work (Event Scout, email, embeddings, nightly jobs) stays in Edge Functions and pg_cron; the browser agents only start those jobs.</li>
 </ul>
@@ -1224,7 +1224,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <td><code>sponsor-scout</code></td>
 <td>sponsor_ranker</td>
 <td>outreach_writer</td>
-<td>a second Netlify site (the cross-origin peer)</td>
+<td>its own address on GitHub Pages (the peer)</td>
 </tr>
 <tr>
 <td>personal agents (8.7.1)</td>
@@ -1267,7 +1267,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <li><strong>Latency:</strong> each agent hop is one LLM call (about 1–5 s), so a chain of 4–6 agents takes 10–30 s. Stream partial results and show the agent graph so waiting looks like work. Keep demo runs cached so the video never stalls.</li>
 <li><strong>Browser runtime:</strong> agents run in the visitor's browser, so a closed tab stops them. Anything that must finish (email, scouting, nightly jobs) stays in Edge Functions.</li>
 <li><strong>Spec rules (Cognizant):</strong> user confirm before every write, approval before every outside site, limits on depth and calls, no key or <code>sly_data</code> sent to peers. These apply to every feature below.</li>
-<li><strong>Free tiers:</strong> Supabase (500 MB database, Edge Function invocation cap, project pauses without M24), Netlify (bandwidth and build minutes), Brevo 300 emails a day.</li>
+<li><strong>Free tiers:</strong> Supabase (500 MB database, Edge Function invocation cap, project pauses without M24), GitHub Pages (bandwidth), Brevo 300 emails a day.</li>
 </ul>
 <h4 id="871-personal-agents-that-bid-and-negotiate">8.7.1 Personal agents that bid and negotiate</h4>
 <ul>
@@ -1665,7 +1665,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 </tr>
 </tbody>
 </table>
-<p>Shared work: an <code>api.js</code> wrapper around supabase-js; role-based menus; about 220 AppSheet formula columns as reference (half are SVG cards, which the HTML already draws; half are stats and statuses that become SQL views); Realtime for Meetup Hall and live.html; uploads straight to Storage; meetup.html uses the logged-in user instead of <code>?me=</code>; one codebase on Netlify.</p>
+<p>Shared work: an <code>api.js</code> wrapper around supabase-js; role-based menus; about 220 AppSheet formula columns as reference (half are SVG cards, which the HTML already draws; half are stats and statuses that become SQL views); Realtime for Meetup Hall and live.html; uploads straight to Storage; meetup.html uses the logged-in user instead of <code>?me=</code>; one codebase on GitHub Pages.</p>
 <h2 id="10-phases">10 / Phases</h2>
 <p>Four phases, dated by the two deadlines (all times MYT). Estimates assume two to three people.</p>
 <table>
@@ -1760,7 +1760,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 </tr>
 <tr>
 <td>M9</td>
-<td>Update bridge-pages.js, the challenge/live/profile/optout/reset pages and index.html meetup mode to the new API; links point at Netlify</td>
+<td>Update bridge-pages.js, the challenge/live/profile/optout/reset pages and index.html meetup mode to the new API; links point at GitHub Pages</td>
 <td>M8</td>
 <td>no page calls script.google.com</td>
 </tr>
@@ -1846,7 +1846,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 <td>M23</td>
 <td>Final check: run the full demo on the new stack only; remove leftover code that calls the old system (Apps Script URLs, Cloudflare relay, Streamlit copy) from the repo</td>
 <td>all above</td>
-<td>the demo runs end to end on Supabase + Netlify/GitHub Pages; grep finds no script.google.com</td>
+<td>the demo runs end to end on Supabase + GitHub Pages; grep finds no script.google.com</td>
 </tr>
 <tr>
 <td>M24</td>
@@ -2281,7 +2281,7 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-alig
 </tr>
 <tr>
 <td>T2.5</td>
-<td>Peer <code>sponsor-scout</code> on a second Netlify site; BYOK screen; spec error cases (M27)</td>
+<td>Peer <code>sponsor-scout</code> at its own GitHub Pages address; BYOK screen; spec error cases (M27)</td>
 <td>XinYi</td>
 <td>T2.1</td>
 <td>all seven spec checks in 8.6 can be shown</td>

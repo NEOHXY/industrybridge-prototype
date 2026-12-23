@@ -157,7 +157,7 @@ const trustTools: Tool[] = [{
   name: 'verify_agent', title: 'Verify an agent network',
   description: 'Trust card for another site\'s agent network before contacting it: HTTPS, refused origins, whether its files changed since first seen (SRI sha256), our own history. Verdict green / amber / red. It cannot prove an agent is honest.',
   inputSchema: { type: 'object', properties: {
-    manifest_url: str('The network address, e.g. "https://ib-sponsor-scout.netlify.app/sponsor_scout", or a URL ending in /agent-manifest.json (#network optional).'),
+    manifest_url: str('The network address, e.g. "https://neohxy.github.io/industrybridge-prototype/peers/sponsor-scout/sponsor_scout", or a URL ending in /agent-manifest.json (#network optional).'),
   }, required: ['manifest_url'] },
   call: (args: Record<string, unknown>, ctx: ToolCtx) => {
     const url = String(args.manifest_url);

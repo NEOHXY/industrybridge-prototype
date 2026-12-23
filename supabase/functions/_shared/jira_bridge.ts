@@ -13,7 +13,7 @@ export interface JiraBridgeDeps {
   siteUrl: () => Promise<string>;
 }
 const ALLOWED_ORIGINS = [
-  /^https:\/\/neohxy\.github\.io$/, /^https:\/\/moyu0717\.github\.io$/, /^https:\/\/[a-z0-9-]+\.netlify\.app$/,
+  /^https:\/\/neohxy\.github\.io$/, /^https:\/\/moyu0717\.github\.io$/,
   /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/,
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
