@@ -5,6 +5,8 @@
 // {"list":true} also returns each provider's current model ids, to pick replacements for retired ones.
 // {"agent_try":[{"provider":"ilmu","model":"…"}]} runs agent-llm's own code with only that model, streaming with tools,
 // on two agent-style requests (a company brief, a hackathon question): did it stream, and did it call the right tool?
+// {"raw":[{"provider":"groq","body":{…}}]} sends that body to the provider's chat endpoint and returns the reply as it came,
+// with the rate-limit headers: how a provider's own tools (web search) answer, before code relies on them.
 import { createLlm, LlmError } from "../_shared/llm/router.ts";
 import { SupabaseStore } from "../_shared/llm/store.ts";
 import { createImage, IMAGE_MODELS, toB64 } from "../_shared/llm/image.ts";
@@ -21,7 +23,8 @@ Deno.serve(async (req) => {
   const llm = createLlm({ store: new SupabaseStore(url, key), env });
   const out: Record<string, unknown>[] = [];
   const why = (e: unknown) => e instanceof LlmError ? e.attempts : String(e);
-  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean; try?: ModelRef[]; image?: boolean; agent_try?: ModelRef[] };
+  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean; try?: ModelRef[]; image?: boolean; agent_try?: ModelRef[]; raw?: { provider: ProviderId; body: Record<string, unknown> }[] };
+  if (opts.raw?.length) return Response.json(await rawTry(opts.raw.filter((r) => r && r.provider in PROVIDERS).slice(0, 4), env));
   if (opts.agent_try?.length) return Response.json(await agentTry(opts.agent_try.filter((m) => m && m.provider in PROVIDERS), url, key, env));
 
   const tryList = (opts.try ?? []).filter((m) => m && m.model && m.provider in PROVIDERS);
@@ -70,6 +73,23 @@ Deno.serve(async (req) => {
 
   return Response.json(out);
 });
+
+/** One request as given; long replies are cut, keys never leave the function. */
+async function rawTry(list: { provider: ProviderId; body: Record<string, unknown> }[], env: (n: string) => string | undefined) {
+  const out: Record<string, unknown>[] = [];
+  for (const { provider, body } of list) {
+    const p = PROVIDERS[provider], key = env(p.keyEnv) ?? (provider === "cloudflare" ? env("CLOUDFLARE_API_TOKEN") : undefined), t0 = Date.now();
+    if (!key) { out.push({ provider, ok: false, why: "no key" }); continue; }
+    try {
+      const r = await fetch(`${p.baseUrl.replace("{CF_ACCOUNT_ID}", env("CF_ACCOUNT_ID") ?? env("CLOUDFLARE_ACCOUNT_ID") ?? "")}/chat/completions`, {
+        method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) });
+      const text = await r.text();
+      out.push({ provider, status: r.status, ms: Date.now() - t0, chars: text.length, body: text.slice(0, 12_000),
+        limits: Object.fromEntries([...r.headers].filter(([k]) => k.startsWith("x-ratelimit") || k === "retry-after")) });
+    } catch (e) { out.push({ provider, ok: false, ms: Date.now() - t0, why: String(e).slice(0, 300) }); }
+  }
+  return out;
+}
 
 /** Current model ids a provider offers (chat models only where the API says so). */
 async function listModels(p: ProviderId, env: (n: string) => string | undefined): Promise<string[] | string> {

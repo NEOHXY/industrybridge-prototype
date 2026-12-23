@@ -189,6 +189,7 @@ jobs:
           echo "llm-ping HTTP $code"; [ "$code" = "200" ] || { head -c 400 ping.json; exit 1; }
           jq -r '.[] | select(.list) | "MODELS \(.provider): \(.list | if type=="array" then join(", ") else . end)"' ping.json
           jq -r '.[] | select(.list|not) | [(if .ok then "OK  " else "FAIL" end), .provider, (.model // ""), ((.ms // "")|tostring), ((.dims // "")|tostring), ((.status // "")|tostring), ((.reply // "")|tostring), ((.why // "")|tostring|.[0:300])] | join("  ")' ping.json
+          jq -r '.[] | select(.body) | "RAW \(.provider) HTTP \(.status) \(.ms) ms, \(.chars) characters, limits \(.limits)\n\(.body)"' ping.json
 
       - name: embed.experts through the cron worker
         if: ${{ !inputs.only_ping }}
