@@ -6,7 +6,7 @@
 // - caches by prompt hash; logs every attempt to ai_calls
 
 import {
-  ALWAYS_CONFIDENTIAL, CHAINS, EMBED_CHAIN, EmbedModel, JobClass, ModelRef, PROVIDERS, ROUTER,
+  ALWAYS_CONFIDENTIAL, chainFor, confidentialOk, EMBED_CHAIN, EmbedModel, JobClass, ModelRef, PROVIDERS, ROUTER,
 } from "./config.ts";
 import type { RouterStore } from "./store.ts";
 import { extractJson, Schema, validate } from "./validate.ts";
@@ -128,6 +128,7 @@ export function createLlm(rawDeps: RouterDeps) {
   async function skipReason(m: ModelRef, confidential: boolean): Promise<string | null> {
     const p = PROVIDERS[m.provider];
     if (confidential && p.trainsOnData) return "confidential: provider trains on data";
+    if (confidential && !confidentialOk(p, deps.env)) return `confidential: ${p.confidentialEnv} is not on`;
     if (!deps.env(p.keyEnv)) return `no key (${p.keyEnv})`;
     if (p.id === "cloudflare" && !deps.env("CF_ACCOUNT_ID")) return "no key (CF_ACCOUNT_ID)";
 
@@ -264,7 +265,7 @@ export function createLlm(rawDeps: RouterDeps) {
 
   async function llm(req: LlmRequest): Promise<LlmResult> {
     const confidential = !!req.confidential || ALWAYS_CONFIDENTIAL.includes(req.jobClass);
-    const chain = req.models ?? CHAINS[req.jobClass];
+    const chain = req.models ?? chainFor(req.jobClass, deps.env);
     if (!chain?.length) throw new Error(`unknown job class ${req.jobClass}`);
 
     const messages: Msg[] = [
