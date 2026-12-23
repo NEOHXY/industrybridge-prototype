@@ -12,8 +12,8 @@ on:
   workflow_dispatch:
     inputs:
       migrations:
-        description: "Migration files to apply, comma separated (blank = none)"
-        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql,20261212000900_poster_templates.sql,20261212300100_bridge_agents.sql,20261212300200_team_builder.sql"
+        description: "Migration files to apply, comma separated, oldest first. Only new ones: an old file can put back an older version of a function"
+        default: "none"
         required: false
       demo_inbox:
         description: "DEMO_INBOX address (blank = leave as is)"
@@ -103,7 +103,7 @@ jobs:
         run: |
           IFS=',' read -ra files <<< "$LIST"
           for f in "${files[@]}"; do
-            f=$(echo "$f" | xargs); [ -z "$f" ] && continue
+            f=$(echo "$f" | xargs); case "$f" in ""|none) continue;; esac
             p="supabase/migrations/$f"; [ -f "$p" ] || { echo "missing $p"; exit 1; }
             echo "apply $f"; /tmp/sql.sh -f "$p" > /dev/null
           done
