@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 execFileSync(process.execPath, [path.join(here, '..', 'seed', 'build-seed.mjs')], { stdio: 'ignore' });
 const db = await freshDb(path.join(here, '..', 'migrations'));
 await db.exec(fs.readFileSync(path.join(here, '..', 'seed', 'seed.sql'), 'utf8'));
-for (const m of ['20261223100100_jira_bridge', '20261223100200_jira_send']) await db.exec(fs.readFileSync(path.join(here, '..', 'migrations', m + '.sql'), 'utf8'));   // safe to run twice
+for (const m of ['20261223100100_jira_bridge', '20261223100200_jira_send', '20261223500100_jira_connection_limit']) await db.exec(fs.readFileSync(path.join(here, '..', 'migrations', m + '.sql'), 'utf8'));   // safe to run twice
 const { check, done } = reporter();
 const one = async (q, p = []) => (await db.query(q, p)).rows[0];
 const as = async (role, uid) => { await db.exec('reset role'); await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid ?? '']); if (role) await db.exec(`set role ${role}`); };
@@ -160,4 +160,15 @@ check('the worker gets the address, the secret and the key', t.hook_token === 'h
 await as('authenticated', owner); await db.query(`select jira_disconnect($1)`, [con.id]);
 await as('service_role');
 check('after disconnecting: no intake and no updates', await refused(item, /not valid/) && (await one(`select jira_target($1, null) r`, [id])).r == null);
+
+// ---- the five places ----
+await as('authenticated', owner);
+const connect = async (n) => (await one(`select jira_connect($1) r`, [n])).r.id, places = [];
+for (let i = 0; i < 5; i++) places.push(await connect('Place ' + i));
+check('five connections at a time', await fails(`select jira_connect('Sixth')`, [], /already have 5/));
+await db.query(`select jira_disconnect($1)`, [places[0]]);
+check('removing one makes room for another', !!(await connect('Again')));
+for (let i = 1; i < 4; i++) { await db.query(`select jira_disconnect($1)`, [places[i]]); await connect('Again ' + i); }
+await db.query(`select jira_disconnect($1)`, [places[4]]);
+check('but not more than ten new ones a day', await fails(`select jira_connect('Eleventh')`, [], /10 connections today/));
 done();
