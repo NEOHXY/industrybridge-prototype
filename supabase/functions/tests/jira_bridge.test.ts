@@ -1,0 +1,125 @@
+// Jira bridge: deno test supabase/functions/tests/jira_bridge.test.ts   (no keys, no network)
+import { assert, assertEquals, assertMatch, assertRejects } from "jsr:@std/assert@1";
+import { bidText, io, jiraNotify, plain } from "../_shared/agents/jira_notify.ts";
+import { handleJiraBridge } from "../_shared/jira_bridge.ts";
+import { sign } from "../_shared/links.ts";
+
+const CH = "c0000000-0000-0000-0000-000000000001", K1 = "a1000000-0000-0000-0000-000000000000";
+const TOKEN = "ibj_" + "a".repeat(64), SITE = "https://moyu0717.github.io/industrybridge-platform/";
+
+// ---------- in ----------
+// deno-lint-ignore no-explicit-any
+function door(answer: any = { data: { challenge_id: CH, status: "briefing", created: true }, error: null }) {
+  const calls: [string, Record<string, unknown>][] = [];
+  const send = (body: unknown, headers: Record<string, string> = {}) => handleJiraBridge(
+    new Request("https://x/jira-bridge", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) }),
+    { rpc: (fn, args) => { calls.push([fn, args]); return Promise.resolve(answer); }, secret: "s", siteUrl: () => Promise.resolve(SITE) });
+  return { send, calls };
+}
+
+Deno.test("a work item with the right token: stored by hash, answered with a comment and the signed link", async () => {
+  const d = door();
+  const r = await (await d.send({ issue: "KAN-7", title: "T" }, { "x-ib-jira-token": TOKEN })).json();
+  assertEquals(r.ok, true);
+  assertEquals(r.client_link, `${SITE}challenge.html?ch=${CH}&ck=${await sign("s", "client", CH)}`);
+  assert(r.message.includes(r.client_link));
+  assertEquals(d.calls[0][0], "jira_intake");
+  assertMatch(String(d.calls[0][1].p_token_hash), /^[0-9a-f]{64}$/);
+  assert(!JSON.stringify(d.calls).includes(TOKEN));
+});
+
+Deno.test("bad token 401, unreadable body and fixable problems 200 with a reason, own faults 500 without details", async () => {
+  const d = door();
+  assertEquals((await d.send({}, { "x-ib-jira-token": "nope" })).status, 401);
+  assertEquals(d.calls.length, 0);
+  const broken = await d.send('{"title": "a "quote""}', { "x-ib-jira-token": TOKEN });
+  assertEquals([broken.status, (await broken.json()).ok], [200, false]);
+  const fix = await door({ data: null, error: { code: "P0001", message: "Describe the problem first." } }).send({}, { "x-ib-jira-token": TOKEN });
+  assertEquals([fix.status, (await fix.json()).message], [200, "IndustryBridge: Describe the problem first."]);
+  assertEquals((await door({ data: null, error: { code: "P0002", message: "x" } }).send({}, { "x-ib-jira-token": TOKEN })).status, 401);
+  const bug = await door({ data: null, error: { code: "XX000", message: "secret detail" } }).send({}, { "x-ib-jira-token": TOKEN });
+  assertEquals([bug.status, (await bug.text()).includes("secret detail")], [500, false]);
+  assertEquals((await d.send("x".repeat(60_001), { "x-ib-jira-token": TOKEN })).status, 413);
+});
+
+Deno.test("the shortlist page needs the client's own signed link", async () => {
+  const d = door({ data: { ok: true }, error: null });
+  const ck = await sign("s", "client", CH), solver = await sign("s", "solver", CH);
+  for (const bad of [{ ch: CH }, { ch: CH, ck: "x" }, { ch: CH, ck: solver }, { ch: K1, ck }]) assertEquals((await d.send({ action: "invite", ...bad })).status, 403);
+  assertEquals(d.calls.length, 0);
+  assertEquals((await d.send({ action: "shortlist", ch: CH, ck })).status, 200);
+  await d.send({ action: "invite", ch: CH, ck, track: "research", candidates: [K1, "not-an-id"] });
+  assertEquals(d.calls[1], ["jira_invite", { p_ch: CH, p_track: "research", p_candidates: [K1] }]);
+  assertEquals((await d.send({ action: "clientAccept", ch: CH, ck })).status, 400);
+});
+
+// ---------- out ----------
+Deno.test("text from others cannot carry links, smart values, mentions or images into Jira", () => {
+  assertEquals(plain("Hi {{issue.reporter}} [~admin] !http://e.vil/x.png! see https://e.vil |a|\n\nok"), "Hi issue.reporter ~admin (link removed) see (link removed) a ok");
+  assertEquals(plain("abcdef", 4), "abc…");
+});
+
+Deno.test("a bid is written the way the IndustryBridge app in Jira reads it", () => {
+  assertEquals(bidText("DX01 (demo)", { cost_rm: 52000, weeks: 12, approach: "Second look", team: "1 expert", students: [{}, {}], support_months: 6, ip_terms: "Client owns it" }),
+    "Proposal: DX01 (demo)\nPrice: RM 52,000\nTimeline: 12 weeks\nApproach: Second look\nTeam: 1 expert, 2 students\nSupport: 6 months\nIP: Client owns it");
+});
+
+// deno-lint-ignore no-explicit-any
+function worker(rows: Record<string, any[]>, target: any, status = 200) {
+  // deno-lint-ignore no-explicit-any
+  const posts: { url: string; init: any; body: any }[] = [], updates: unknown[] = [], events: any[] = [];
+  io.linkSecret = () => "s";
+  // deno-lint-ignore no-explicit-any
+  io.fetch = ((url: string, init: any) => { posts.push({ url, init, body: JSON.parse(init.body) }); return Promise.resolve(new Response("ok", { status })); }) as any;
+  const db = {
+    select: (t: string) => Promise.resolve(t === "jira_events" ? events.filter((e) => e.sent_at) : rows[t] ?? []),
+    // deno-lint-ignore no-explicit-any
+    insert: (_t: string, r: any) => { events.push(r); return Promise.resolve([]); },
+    update: (...a: unknown[]) => { updates.push(a); return Promise.resolve(); },
+    rpc: () => Promise.resolve(target),
+  };
+  // deno-lint-ignore no-explicit-any
+  return { posts, updates, events, run: (input: Record<string, unknown>) => jiraNotify.run(input, { db } as any) as Promise<any> };
+}
+const TARGET = { hook_url: "https://api-private.atlassian.com/automation/webhooks/jira/a/1/2", hook_token: "hs", issue_key: "KAN-7" };
+
+Deno.test("brief ready: the search starts, Jira gets the comment and the label, once", async () => {
+  const w = worker({ challenge_briefs: [{ brief_summary: "Cut false calls", recommended_track: "research", skills: ["AOI", "Vision"] }], challenges: [{ market_low: 40000, market_high: 80000 }] }, TARGET);
+  const job = { event: "briefed", challenge_id: CH, ref: "briefed:1" };
+  assertEquals(await w.run(job), { sent: "briefed", issue: "KAN-7" });
+  assertEquals(w.updates[0], ["challenges", `id=eq.${CH}&status=eq.briefed`, { status: "scouting" }]);
+  const p = w.posts[0];
+  assertEquals([p.url, p.init.redirect, p.init.headers["X-Automation-Webhook-Token"], p.body.issues, p.body.label], [TARGET.hook_url, "error", "hs", ["KAN-7"], "ib-scoped"]);
+  assertMatch(p.body.text, /^IndustryBridge brief\nCut false calls\n\nBest route: university experts\nSkills: AOI, Vision\nUsual price: RM 40,000 to RM 80,000/);
+  assertEquals(await w.run(job), { skipped: "already sent" });
+  assertEquals(w.posts.length, 1);
+});
+
+Deno.test("shortlist, invitations, plan and test comment", async () => {
+  const w = worker({ bridge_candidates: [{ solver_type: "expert", solver_name: "DX01", org: "UTeM", score: 86, evidence: "AOI work", sent_at: "2026-12-24" }, { solver_type: "partner", solver_name: "DP01", org: "Penang", score: 81, evidence: "Lines", sent_at: null }],
+    challenges: [{ bid_deadline: "2027-01-10" }], engagements: [{ solver_name: "DX01", milestones: [{ title: "Start", week: 1 }, { title: "Pilot", week: 8 }] }] }, TARGET);
+  await w.run({ event: "shortlisted", challenge_id: CH, ref: "a" });
+  assertMatch(w.posts[0].body.text, /University experts\n1\. DX01, UTeM \(fit 86\/100\)\. AOI work\n\nSolution companies\n1\. DP01[\s\S]*Nobody has been contacted\. Tick who to invite here: https:\/\/moyu0717/);
+  await w.run({ event: "invited", challenge_id: CH });
+  assertMatch(w.posts[1].body.text, /Sent to DX01\.\n1 not sent[\s\S]*due 10 Jan 2027/);
+  await w.run({ event: "planned", challenge_id: CH, engagement_id: K1 });
+  assertEquals(w.posts[2].body.milestones, [{ title: "Start", week: 1, due: null }, { title: "Pilot", week: 8, due: null }]);
+  await w.run({ event: "test", connection_id: K1, issue_key: "KAN-1" });
+  assertEquals(w.posts[3].body.issues, ["KAN-1"]);
+});
+
+Deno.test("no connection or no webhook: nothing is sent, but the search still starts", async () => {
+  const none = worker({}, null);
+  assertEquals(await none.run({ event: "briefed", challenge_id: CH }), { skipped: "not connected" });
+  const quiet = worker({}, { ...TARGET, hook_url: null });
+  assertEquals(await quiet.run({ event: "briefed", challenge_id: CH }), { skipped: "no webhook saved" });
+  assertEquals([none.posts.length, quiet.posts.length, quiet.updates.length], [0, 0, 1]);
+});
+
+Deno.test("Jira is busy: tried again later; Jira refuses: noted, not repeated", async () => {
+  const rows = { qna: [{ question: "How many images?" }] }, job = { event: "question", challenge_id: CH, qna_id: K1, ref: "q:1" };
+  const busy = worker(rows, TARGET, 503);
+  await assertRejects(() => busy.run(job), Error, "503");
+  assertEquals(busy.events[0].sent_at, null);
+  assertEquals(await worker(rows, TARGET, 400).run(job), { failed: "Jira answered 400" });
+});

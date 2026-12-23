@@ -22,6 +22,8 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `llm-ping/` | one test call per provider, both embedding models, and a Brevo key check (the #4 test) |
 | `agent-llm/` | default router for the browser agent network (`/agents/`): OpenAI-compatible, no key for visitors, non-training providers only, per-visitor limits (T2.1, #23) |
 | `_shared/agents/embed_experts.ts` | `embed.experts` job (#11): embeds new or changed experts through `llm.embed` (ib:embed: Gemini 768 → ILMU bge-m3 1024 in `embedding_bge`) |
+| `jira-bridge/` + `_shared/jira_bridge.ts` | a Jira Automation rule sends one work item here (header `x-ib-jira-token`) → an invite-only challenge, the Scoper starts; also the shortlist and invitations behind the signed client link. Rules: migration `20261223100100_jira_bridge.sql`, tests `jira_bridge.test.ts` and `jira_bridge_sql.test.mjs` |
+| `_shared/agents/jira_notify.ts` | `jira.notify` job: brief, shortlist, invitations, bids, questions, comparison, choice and plan go to the client's "Incoming webhook" rule in Jira as a comment and a stage label. No AI call; text from others is stripped of links and smart values |
 
 ## Secrets (Dashboard → Edge Functions → Secrets)
 

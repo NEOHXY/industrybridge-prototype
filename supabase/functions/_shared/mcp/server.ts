@@ -29,7 +29,7 @@ export class ToolError extends Error {}
 
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const ALLOWED_ORIGINS = [
-  /^https:\/\/neohxy\.github\.io$/, /^https:\/\/[a-z0-9-]+\.netlify\.app$/,
+  /^https:\/\/neohxy\.github\.io$/, /^https:\/\/moyu0717\.github\.io$/, /^https:\/\/[a-z0-9-]+\.netlify\.app$/,
   /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/,
 ];
 
