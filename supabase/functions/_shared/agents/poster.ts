@@ -168,7 +168,6 @@ export const posterDesigner: AgentDef = {
 async function step(ctx: AgentContext, poster: any, program: any) {
   const qa: unknown[] = poster.qa ?? [];
   const drafts: any[] = poster.drafts ?? [];
-  const site = (() => { try { return Deno.env.get("SITE_URL"); } catch { return undefined; } })() ?? "https://industrybridge.netlify.app";
 
   if (poster.step === "brief") {
     // art_director
@@ -191,7 +190,9 @@ async function step(ctx: AgentContext, poster: any, program: any) {
     const brief = cleanBrief(r.json, copy.headline ?? program.name);
     qa.push({ agent: "art_director", ok: true, detail: `brief ready (${brief.template})`, model: `${r.provider}/${r.model}` });
     const sponsorRows = await ctx.db.select("sponsor_outreach", `program_id=eq.${program.id}&stage=eq.committed&select=sponsors(name)`);
-    const facts = factsFrom(program, sponsorRows.map((r: any) => r.sponsors?.name).filter(Boolean), site);
+    const [setting] = await ctx.db.select("app_settings", "key=eq.site_url&select=value");   // the address the emails use too
+    const own = (() => { try { return Deno.env.get("SITE_URL"); } catch { return undefined; } })();
+    const facts = factsFrom(program, sponsorRows.map((r: any) => r.sponsors?.name).filter(Boolean), own ?? setting?.value ?? "https://moyu0717.github.io/industrybridge-platform/");
     const code = codeDrafts(brief.template);
     qa.push({ agent: "background", ok: true, detail: `code backgrounds: ${code.map((d) => d.style).join(", ")}` });
     await next(ctx, poster, { brief, template: brief.template, qa, drafts: code, headline_in_html: true,

@@ -2,7 +2,7 @@
 //
 //   POST /functions/v1/bridge   { "action": "...", ...params }      (GET ?action=...&... also works for reads)
 //
-// Solver actions need a signed solver link (inv + k):
+// Solver actions need a signed solver link (inv + k) OR a logged-in expert or company that was invited (inv + Authorization header):
 //   bid · respond {answer, reason} · submitBid {bid fields} · respondCounter {answer: accept|revise|withdraw, bid fields}
 //   askQuestion {question} · optout {scope: all|topic, reason} · undoOptout {optout_id}
 // Client actions need a signed client link (ch + ck) OR a logged-in user who owns the challenge (Authorization header):
@@ -68,8 +68,8 @@ async function route(action: string, p: Record<string, unknown>, req: Request) {
 
   if (SOLVER.has(action)) {
     const inv = String(p.inv ?? '');
-    if (!UUID.test(inv) || !(await verify(secret, 'solver', inv, String(p.k ?? '')))) {
-      throw new HttpError(403, 'This link is not valid. Please use the link in your invitation email.');
+    if (!UUID.test(inv) || !(await verify(secret, 'solver', inv, String(p.k ?? '')) || await callerInvited(req, inv))) {
+      throw new HttpError(403, 'This link is not valid. Please use the link in your invitation email, or sign in with the account that owns the profile.');
     }
     const bid = pick(p, ['approach', 'weeks', 'cost_rm', 'team', 'students', 'payment_terms', 'ip_terms', 'support_months']);
     switch (action) {
@@ -168,6 +168,13 @@ async function callerOwning(req: Request, ch: string): Promise<string | null> {
   if (!who?.user) return null;
   const { data } = await u.rpc('owns_challenge', { c: ch });
   return data === true ? who.user.id : null;
+}
+// the expert or company account that claimed the invited profile (is_invited_solver checks both)
+async function callerInvited(req: Request, inv: string): Promise<boolean> {
+  const u = asUser(req);
+  if (!u) return false;
+  const { data } = await u.rpc('is_invited_solver', { k: inv });
+  return data === true;
 }
 async function callerIs(req: Request, fn: 'is_admin'): Promise<boolean> {
   const u = asUser(req);

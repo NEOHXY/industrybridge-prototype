@@ -1,11 +1,14 @@
 // IndustryBridge · `notify` Edge Function (T1.5). Sends platform emails that need no AI.
 //
 //   POST /functions/v1/notify  { "type": "submission_receipt", "submission_id": "<uuid>" }
+//   POST /functions/v1/notify  { "type": "new_programs" }
 //
-// Called by the database trigger on new submissions (pg_net). It takes only the id, re-reads everything with the
-// service role and skips receipts already sent, so calling it again (or by hand) can never spam anyone.
+// The first is called by the database trigger on new submissions, the second by pg_cron once a day (both pg_net).
+// It takes nothing but the id, re-reads everything with the service role and skips what was already sent (email_log,
+// program_alerts), so calling it again (or by hand) can never spam anyone.
 // Deploy with --no-verify-jwt: the trigger sends no JWT, and the endpoint reveals nothing.
 import { admin, esc, sendEmail } from '../_shared/email.ts';
+import { type Due, newProgramsEmail } from '../_shared/new_programs.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -16,6 +19,7 @@ Deno.serve(async req => {
   try { body = await req.json(); } catch { return json({ ok: false, error: 'JSON body expected' }, 400); }
 
   if (body.type === 'submission_receipt') return json(await submissionReceipt(String(body.submission_id ?? '')));
+  if (body.type === 'new_programs') return json(await newPrograms());
   return json({ ok: false, error: 'unknown type' }, 400);
 });
 
@@ -66,4 +70,21 @@ async function submissionReceipt(id: string) {
     });
   }
   return { ok: true, receipt: s.receipt_code, results };
+}
+
+// ---------- "new competitions": one email per person with everything that opened since the last one ----------
+async function newPrograms() {
+  const db = admin();
+  const { data, error } = await db.rpc('take_program_alerts', { p_limit: 40 });   // marks them as sent; a failed one is put back
+  if (error) { console.error(error.message); return { ok: false, error: 'could not read who is due' }; }
+  const { data: s } = await db.from('app_settings').select('value').eq('key', 'site_url').maybeSingle();
+  const site = String(s?.value ?? 'https://neohxy.github.io/industrybridge-prototype/').replace(/\/?$/, '/');
+  let sent = 0, failed = 0;
+  for (const u of (data ?? []) as Due[]) {
+    const res = await sendEmail({ to: u.email, toName: u.full_name ?? undefined, kind: 'new_programs',
+      ref: `new_programs:${u.user_id}:${u.programs.map(p => p.id).sort().join(',')}`, ...newProgramsEmail(u, site) }, db);
+    if (res.sent) sent++;
+    else if (res.error) { failed++; await db.rpc('release_program_alerts', { p_user: u.user_id, p_programs: u.programs.map(p => p.id) }); }
+  }
+  return { ok: true, people: (data ?? []).length, sent, failed };
 }
