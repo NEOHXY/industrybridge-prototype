@@ -6,10 +6,12 @@ import { clientUrl, linkSecret } from "../links.ts";
 
 export const io = { fetch: ((...a: Parameters<typeof fetch>) => fetch(...a)) as typeof fetch, linkSecret };
 
-const LABEL: Record<string, string> = { briefed: "ib-scoped", shortlisted: "ib-matched", selecting: "ib-comparing", engaged: "ib-selected" };
+const LABEL: Record<string, string> = { briefed: "ib-scoped", shortlisted: "ib-matched", selecting: "ib-comparing", engaged: "ib-selected", hackathon: "ib-hackathon" };
 const TRACK: Record<string, string> = { research: "university experts", partner: "solution companies", open: "a student hackathon" };
 const HELD: Record<string, string> = { opted_out: "opted out of invitations", too_soon: "was invited in the last week", no_contact: "has no contact address" };
 const MAX = 3000;
+/** Below this fit out of 100 the comment says that nobody fits well and offers the student hackathon. The page uses the same number (organiser.js). */
+export const WEAK = 60;
 
 /** Text written by others: one line, no links, nothing Jira would read as a smart value, a mention or an image. */
 export const plain = (v: unknown, n = 400): string => {
@@ -73,8 +75,11 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];
       };
-      if (!k.length) return { link, text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. Add detail to the work item and send it again, or look at the other routes here: ${link}` };
-      return { link, text: ["IndustryBridge expert shortlist", ...list("expert", "University experts"), ...list("partner", "Solution companies"), "", `Nobody has been contacted. Tick who to invite here: ${link}`].join("\n") };
+      if (!k.length) return { link, text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. Open it to students as a hackathon, or add detail to the work item and send it again: ${link}` };
+      const best = Math.max(...k.map((x) => x.score ?? 0));
+      return { link, text: ["IndustryBridge expert shortlist", ...list("expert", "University experts"), ...list("partner", "Solution companies"), "",
+        best < WEAK && `Nobody fits well: the best match is ${best} out of 100. You can open the problem to students as a hackathon instead.`,
+        `Nobody has been contacted. ${best < WEAK ? "Choose here" : "Tick who to invite here"}: ${link}`].filter((x) => x !== false).join("\n") };
     }
     case "invited": {
       const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&invite_selected=is.true&select=solver_name,sent_at`);
@@ -92,11 +97,39 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
     }
     case "question": {
       const q = await one("qna", `id=eq.${input.qna_id}&challenge_id=eq.${ch}&select=question`);
-      return q ? { link, text: `IndustryBridge question\nAn invited solver asks: ${plain(q.question, 800)}\nYour answer goes to everyone who was invited: ${link}` } : null;
+      return q ? { link, text: `IndustryBridge question\nAn invited solver asks: ${plain(q.question, 800)}\nAnswer it here. Only the solver who asked sees your answer: ${link}` } : null;
     }
     case "selecting": {
       const c = await one("challenges", `id=eq.${ch}&select=compare_summary`);
       return { link, text: ["IndustryBridge comparison", plain(c?.compare_summary, 1500), "", `The choice is yours. Counter or select here: ${link}`].join("\n") };
+    }
+    // the Open route (20261224100100_open_to_students.sql): published, read by the AI jury, decided by the client
+    case "hackathon": {
+      const g = await one("programs", `id=eq.${input.program_id}&challenge_id=eq.${ch}&select=name,host_org,deadline_registration,deadline_submission,prize_pool_rm`);
+      if (!g) return null;
+      return { link, text: ["IndustryBridge student hackathon", `${plain(g.name, 120)} is open. Students read the text you approved, not this work item.`,
+        g.deadline_registration && `Sign-ups close ${day(g.deadline_registration)}.`, g.deadline_submission && `Entries close ${day(g.deadline_submission)}.`,
+        g.prize_pool_rm != null && `Prize: ${rm(g.prize_pool_rm)}.`, `Shown to students as: ${plain(g.host_org, 100)}.`, "",
+        `What the AI jury says about an entry comes here. Follow the entries: ${link}`].filter((x) => x === "" || x).join("\n") };
+    }
+    case "judged": case "final": {
+      const review = event === "judged" ? await one("ai_jury_reviews", `id=eq.${input.review_id}&select=submission_id,verdict`) : null;
+      const score = event === "final" ? await one("scores", `id=eq.${input.score_id}&source=eq.human&select=submission_id,total,recommendation,comments`) : null;
+      const sid = (review ?? score)?.submission_id;
+      const s = sid && await one("submissions", `id=eq.${sid}&select=title,program_id,teams(team_name)`);
+      if (!s) return null;
+      const who = `${plain(s.title, 100)} by ${plain(s.teams?.team_name ?? "a team", 80)}`;
+      if (score) return { link, label: score.recommendation === "advance" ? "ib-selected" : "", text: ["IndustryBridge final decision",
+        `${who} ${({ advance: "goes ahead", hold: "is on hold", reject: "does not go ahead" } as Record<string, string>)[score.recommendation] ?? "was scored"} (${score.total}/30).`,
+        score.comments && plain(score.comments, 600)].filter(Boolean).join("\n") };
+      const v = review!.verdict ?? {}, sum = (x: Record<string, number> = {}) => (x.innovation ?? 0) + (x.creativity ?? 0) + (x.functionality ?? 0);
+      const dissent = (Array.isArray(v.dissent) ? v.dissent : []).slice(0, 2).map((d: Record<string, any>) => `Another view, from the ${plain(d.judge, 30).replace(/_/g, " ")} judge: ${plain(d.view, 260)}`);
+      const all = await db.select("submissions", `program_id=eq.${s.program_id}&select=id,title,scores(total,source,judged_at)&order=submitted_at.asc&limit=200`);
+      const rank = all.map((x) => ({ title: x.title, total: [...(x.scores ?? [])].filter((y) => y.source === "ai").sort((a, b) => a.judged_at < b.judged_at ? 1 : -1)[0]?.total }))
+        .filter((x) => x.total != null).sort((a, b) => b.total - a.total);
+      return { link, text: ["IndustryBridge jury result", `${who}: ${sum(v.scores)}/30. The AI jury says: ${plain(v.recommendation, 20)}.`, plain(v.consensus, 700), ...dissent,
+        ...(rank.length > 1 ? ["", "So far:", ...rank.slice(0, 5).map((x, i) => `${i + 1}. ${plain(x.title, 100)} ${x.total}/30`)] : []),
+        "", `This is a first reading by AI. The decision is yours: ${link}`].join("\n") };
     }
     case "engaged": case "planned": {
       const e = event === "planned" ? await one("engagements", `id=eq.${input.engagement_id}&challenge_id=eq.${ch}&select=*`) : await one("engagements", `challenge_id=eq.${ch}&select=*&order=created_at.desc&limit=1`);
@@ -132,7 +165,7 @@ export const jiraNotify: AgentDef = {
     if (!up) return { skipped: "nothing to say" };
     const key = String(event === "test" ? input.issue_key : target.issue_key);
     const text = up.text.slice(0, MAX);
-    const res = await post(target.hook_url, target.hook_token, { issues: [key], event, text, label: LABEL[event] ?? "", link: up.link ?? "", milestones: up.milestones ?? [] });
+    const res = await post(target.hook_url, target.hook_token, { issues: [key], event, text, label: up.label ?? LABEL[event] ?? "", link: up.link ?? "", milestones: up.milestones ?? [] });
     const error = res.ok ? null : `Jira answered ${res.status}`;
     if (ref) await ctx.db.insert("jira_events", { ref, challenge_id: ch, event, text, sent_at: res.ok ? new Date().toISOString() : null, error }, { upsertOn: "ref" });
     if (error && (res.status === 429 || res.status >= 500)) throw new Error(error);     // worth another try

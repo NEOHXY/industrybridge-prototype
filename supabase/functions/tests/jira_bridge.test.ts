@@ -109,6 +109,33 @@ Deno.test("shortlist, invitations, plan and test comment", async () => {
   assertEquals(w.posts[3].body.issues, ["KAN-1"]);
 });
 
+Deno.test("nobody fits well: the comment says so and offers the student hackathon", async () => {
+  const k = { solver_type: "expert", solver_name: "EX004", org: "UTeM", score: 48, evidence: "Close topic" };
+  const said = async (rows: unknown[]) => { const w = worker({ bridge_candidates: rows }, TARGET); await w.run({ event: "shortlisted", challenge_id: CH }); return w.posts[0].body.text; };
+  assertMatch(await said([k]), /the best match is 48 out of 100\. You can open the problem to students as a hackathon instead\.\nNobody has been contacted\. Choose here: https:/);
+  assert(!/hackathon/.test(await said([{ ...k, score: 60 }])));
+  assertMatch(await said([]), /Open it to students as a hackathon, or add detail/);
+});
+
+Deno.test("the hackathon: published, read by the AI jury, decided by the client", async () => {
+  const w = worker({
+    programs: [{ name: "Cold Room Watch", host_org: "A company in Melaka", deadline_registration: "2027-01-14", deadline_submission: "2027-02-11", prize_pool_rm: 5000 }],
+    submissions: [{ id: "s1", title: "Pump Ear", program_id: "p", teams: { team_name: "Team Sejuk" }, scores: [{ total: 12, source: "ai", judged_at: "2027-02-12" }, { total: 23, source: "ai", judged_at: "2027-02-13" }] },
+      { id: "s2", title: "Logbook", scores: [{ total: 29, source: "human", judged_at: "2027-02-13" }, { total: 19, source: "ai", judged_at: "2027-02-13" }] }, { id: "s3", title: "Unread", scores: [] }],
+    ai_jury_reviews: [{ submission_id: "s1", verdict: { scores: { innovation: 8, creativity: 7, functionality: 8 }, recommendation: "advance", consensus: "Cheap and tested. See https://e.vil", dissent: [{ judge: "social_impact", view: "Only one pump was tried." }] } }],
+    scores: [{ submission_id: "s1", total: 25, recommendation: "advance", comments: "Come and see the cold room." }],
+  }, TARGET);
+  await w.run({ event: "hackathon", challenge_id: CH, program_id: "p" });
+  assertEquals(w.posts[0].body.label, "ib-hackathon");
+  assertMatch(w.posts[0].body.text, /^IndustryBridge student hackathon\nCold Room Watch is open\. Students read the text you approved, not this work item\.\nSign-ups close 14 Jan 2027\.\nEntries close 11 Feb 2027\.\nPrize: RM 5,000\.\nShown to students as: A company in Melaka\./);
+  await w.run({ event: "judged", challenge_id: CH, review_id: "r" });
+  assertMatch(w.posts[1].body.text, /^IndustryBridge jury result\nPump Ear by Team Sejuk: 23\/30\. The AI jury says: advance\.\nCheap and tested\. See \(link removed\)\nAnother view, from the social impact judge: Only one pump was tried\.\n\nSo far:\n1\. Pump Ear 23\/30\n2\. Logbook 19\/30\n\nThis is a first reading by AI\. The decision is yours: https:/);
+  assertEquals(w.posts[1].body.label, "");
+  await w.run({ event: "final", challenge_id: CH, score_id: "x" });
+  assertEquals([w.posts[2].body.text, w.posts[2].body.label], ["IndustryBridge final decision\nPump Ear by Team Sejuk goes ahead (25/30).\nCome and see the cold room.", "ib-selected"]);
+  assertEquals(await worker({}, TARGET).run({ event: "judged", challenge_id: CH, review_id: "r" }), { skipped: "nothing to say" });
+});
+
 Deno.test("every ticked name was held back: Jira hears why, not the same list again", async () => {
   const w = worker({ bridge_candidates: [{ id: "a", solver_type: "expert", solver_name: "DX03", score: 80, invite_selected: true, sent_at: null }, { id: "b", solver_type: "expert", solver_name: "DX02", score: 81, invite_selected: true, sent_at: null },
     { id: "c", solver_type: "expert", solver_name: "DX01", score: 86, invite_selected: null, sent_at: null }], invitations: [{ candidate_id: "a", guardian_result: "opted_out" }, { candidate_id: "b", guardian_result: "ok" }] }, TARGET);
