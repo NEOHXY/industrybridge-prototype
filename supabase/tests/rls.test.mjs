@@ -91,6 +91,9 @@ await as('s1', async () => {
   check('student', 'cannot give themselves the admin role', await denied(`insert into user_roles (user_id, role) values ($1, 'admin')`, [P.s1]));
   check('student', 'cannot create a program (not a client)', await denied(`insert into programs (name, host_id) values ('x', $1)`, [P.s1]));
   check('student', 'sees their own team submission', (await count(`select 1 from submissions`)) === 1);
+  // the pages read a new row back in the same request (insert ... returning)
+  check('student', 'hands in an entry and gets the receipt', (await affected(`insert into submissions (team_id, program_id, submitted_by, title) values ($1, $2, $3, 'Second try') returning receipt_code`, [TEAM, OPEN, P.s1])) === 1);
+  check('student', 'adds a task to the planner', (await affected(`insert into tasks (team_id, program_id, title) values ($1, $2, 'Test it') returning *`, [TEAM, OPEN])) === 1);
   check('student', 'cannot see an invited-only challenge', (await count(`select 1 from challenges`)) === 0);
   check('student', 'cannot read expert emails', await denied(`select * from expert_contacts`) || (await count(`select * from expert_contacts`)) === 0);
   check('student', 'cannot score their own submission', await denied(
@@ -111,7 +114,7 @@ await as('anon', async () => {
 
 // mentor
 await as('mentor', async () => {
-  check('mentor', 'sees submissions of a program they mentor', (await count(`select 1 from submissions`)) === 1);
+  check('mentor', 'sees submissions of a program they mentor', (await count(`select 1 from submissions`)) === 2);
   check('mentor', 'can leave feedback on it', (await affected(
     `insert into mentor_comments (submission_id, author_id, author_role, comment, tag) values ($1, $2, 'mentor', 'Nice', 'strength')`, [SUB, P.mentor])) === 1);
   check('mentor', 'cannot verify themselves', await denied(`update mentors set verified = true where user_id = $1`, [P.mentor]));
@@ -122,14 +125,14 @@ await as('mentor', async () => {
 // client
 await as('client', async () => {
   check('client', 'sees their own draft program too', (await count(`select 1 from programs`)) === 2);
-  check('client', 'can create a program they host', (await affected(`insert into programs (name, host_id) values ('New', $1)`, [P.client])) === 1);
+  check('client', 'can create a program they host', (await affected(`insert into programs (name, host_id) values ('New', $1) returning id`, [P.client])) === 1);
   check('client', 'sees all bids on their challenge', (await count(`select 1 from proposals`)) === 2);
   check('client', 'can score a submission in their program', (await affected(
     `insert into scores (submission_id, judge_id, innovation, creativity, functionality) values ($1, $2, 8, 7, 8)`, [SUB, P.client])) === 1);
   check('client', 'cannot pass off a score as AI', await denied(
     `insert into scores (submission_id, judge_id, source, innovation, creativity, functionality) values ($1, $2, 'ai', 8, 7, 8)`, [SUB, P.client]));
   check('client', 'can post a new challenge (draft)', (await affected(
-    `insert into challenges (owner_id, title, problem_text) values ($1, 't', 'p')`, [P.client])) === 1);
+    `insert into challenges (owner_id, title, problem_text) values ($1, 't', 'p') returning id`, [P.client])) === 1);
 });
 await as('client2', async () => {
   check('client', "another client cannot see the first client's challenge or bids",
