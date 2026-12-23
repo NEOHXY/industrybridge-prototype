@@ -35,6 +35,7 @@ jobs:
           node seed.test.mjs ../migrations
           node jira_bridge_sql.test.mjs
           node partner_hunt_sql.test.mjs
+          node funding_sql.test.mjs
           node mcp.test.mjs
 
   deploy:
