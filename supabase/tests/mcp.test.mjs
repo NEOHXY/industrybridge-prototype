@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { freshDb, reporter } from './_setup.mjs';
 import { handleMcp, ToolError } from '../functions/_shared/mcp/server.ts';
 import { IB_DATA, IB_MATCH, IB_RESEARCH } from '../functions/_shared/mcp/tools.ts';
+import { serverWeb } from '../functions/_shared/web/server.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 execFileSync(process.execPath, [path.join(here, '..', 'seed', 'build-seed.mjs')], { stdio: 'ignore' });
@@ -41,7 +42,7 @@ await db.query(`insert into programs (code, name, kind, status, host_id, review_
 function ctxAs(who, extra = {}) {
   return {
     env: n => extra.env?.[n], fetch: extra.fetch ?? (() => { throw new Error('no network in tests'); }),
-    embed: extra.embed, logAi: extra.logAi,
+    embed: extra.embed, web: extra.web,
     async rpc(fn, args) {
       const keys = Object.keys(args);
       const sql = `select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`;
@@ -95,7 +96,7 @@ check('a batch gets one answer per request (not per notification)', (await batch
 const want = {
   'ib-data': ['search_programs', 'get_program', 'get_profile', 'find_teammates', 'list_rooms', 'get_team', 'get_submission', 'search_library'],
   'ib-match': ['search_experts', 'search_partners', 'get_challenge', 'list_proposals', 'get_offers'],
-  'ib-research': ['search_papers', 'search_companies_web'],
+  'ib-research': ['search_papers', 'search_companies_web', 'read_company_page'],
 };
 for (const s of [IB_DATA, IB_MATCH, IB_RESEARCH]) {
   const tools = (await rpc(s, 'tools/list')).body.result.tools;
@@ -195,17 +196,26 @@ check('search_papers: maps OpenAlex works (title, year, citations, venue, author
 check('search_papers: sends search, per-page and the year + Malaysia filters', asked.searchParams.get('search') === 'AOI deep learning'
   && asked.searchParams.get('per-page') === '5' && asked.searchParams.get('filter') === 'from_publication_date:2020-01-01,institutions.country_code:MY');
 check('search_papers: OpenAlex down → a clear tool error', (await call(IB_RESEARCH, 'search_papers', { query: 'x' }, 'anon', { fetch: async () => new Response('', { status: 503 }) })).isError);
-const logged = [];
-const gemini = async (u, init) => { asked = { u: String(u), body: JSON.parse(init.body) }; return new Response(JSON.stringify({
-  candidates: [{ content: { parts: [{ text: '```json\n{"companies":[{"name":"Lensa Automation","website":"https://lensa.example","state":"Melaka","what_they_do":"machine vision","why_relevant":"AOI"}]}\n```' }] },
-    groundingMetadata: { groundingChunks: [{ web: { uri: 'https://lensa.example', title: 'Lensa' } }] } }],
-  usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 40 } })); };
-r = await use(IB_RESEARCH, 'search_companies_web', { query: 'AOI machine vision', state: 'Melaka' }, 'anon',
-  { fetch: gemini, env: { GEMINI_API_KEY: 'test-key' }, logAi: async row => { logged.push(row); } });
-check('search_companies_web: companies and their source links', r.data?.companies?.[0]?.name === 'Lensa Automation' && r.data.sources[0].url === 'https://lensa.example');
-check('search_companies_web: uses Google Search grounding, key in a header (not the URL)', asked.body.tools?.[0]?.google_search && !asked.u.includes('key='));
-check('search_companies_web: the call is logged for the AI quota (ai_calls)', logged.length === 1 && logged[0].provider === 'gemini' && logged[0].tokens_in === 50);
-check('search_companies_web: no key → a clear tool error', (await call(IB_RESEARCH, 'search_companies_web', { query: 'x' }, 'anon')).isError);
+// the web tools: a model with its provider's search, then the company's own page (the rules are tested in functions/tests/web.test.ts)
+const logged = [], cache = new Map();
+const store = { countCalls: async () => 0, logCall: async r => { logged.push(r); }, getCache: async h => cache.get(h) ?? null, putCache: async (h, c, v) => { cache.set(h, v); } };
+const outside = async (u, init) => {
+  if (new URL(u).hostname.endsWith('lensa.com.my')) return new Response('<title>Lensa</title><p>Lensa Automation Sdn Bhd builds inspection cells in Melaka. Write to sales@lensa.com.my or call 06-123 4567.</p>', { headers: { 'content-type': 'text/html' } });
+  asked = { u: String(u), body: JSON.parse(init.body) };
+  return Response.json({ usage: { prompt_tokens: 50, completion_tokens: 40 }, choices: [{ message: {
+    content: '{"companies":[{"name":"Lensa Automation","website":"https://lensa.com.my","state":"Melaka","what":"machine vision"},{"name":"Made Up Sdn Bhd","website":"https://made-up.com.my","state":"","what":""}]}',
+    executed_tools: [{ type: 'browser_search', search_results: { results: [{ title: 'Lensa', url: 'https://www.lensa.com.my/about', content: '' }] } }] } }] });
+};
+const web = serverWeb({ env: n => n === 'GROQ_API_KEY' ? 'test-key' : n === 'WORKER_SECRET' ? 's' : undefined, store, agent: 'web:test', fetch: outside });
+r = await use(IB_RESEARCH, 'search_companies_web', { query: 'AOI machine vision', state: 'Melaka' }, 'anon', { web });
+check('search_companies_web: only companies whose site the search returned, with the sources', r.data?.companies?.length === 1 && r.data.companies[0].name === 'Lensa Automation' && r.data.sources[0].url === 'https://www.lensa.com.my/about');
+check('search_companies_web: the provider\'s own search tool, the key in a header', asked.body.tools?.[0]?.type === 'browser_search' && !asked.u.includes('test-key'));
+check('search_companies_web: the call is logged for the AI quota (ai_calls)', logged.length === 1 && logged[0].provider === 'groq' && logged[0].tokens_in === 50 && logged[0].agent === 'web:test');
+const page = r.data.results[0];
+r = await use(IB_RESEARCH, 'read_company_page', { url: page.url, ticket: page.ticket }, 'anon', { web });
+check('read_company_page: the text without the email address and the phone number', /builds inspection cells in Melaka/.test(r.data.text) && !/@|123 ?4567/.test(r.data.text));
+check('read_company_page: a site that no search returned → a clear tool error', (await call(IB_RESEARCH, 'read_company_page', { url: 'https://example.com.my/', ticket: page.ticket }, 'anon', { web })).isError);
+check('search_companies_web: not set up → a clear tool error', (await call(IB_RESEARCH, 'search_companies_web', { query: 'x' }, 'anon')).isError);
 
 // ---------- every tool was called ----------
 const all = Object.entries(want).flatMap(([s, ts]) => ts.map(t => s + '/' + t));

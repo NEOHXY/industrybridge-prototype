@@ -3,6 +3,8 @@
 // session id), which the MCP spec allows. Tools are read only; "MCP reads, registered actions write".
 // No Deno or npm imports here, so the Node tests load this file directly.
 
+import type { Web } from '../web/page.ts';
+
 export interface ToolCtx {
   /** Calls a public.mcp_* function with the CALLER's key, so RLS applies. */
   rpc(fn: string, args: Record<string, unknown>): Promise<unknown>;
@@ -10,8 +12,8 @@ export interface ToolCtx {
   embed?(text: string, confidential: boolean): Promise<{ column: 'embedding' | 'embedding_bge'; vector: number[] } | null>;
   fetch: typeof fetch;
   env(name: string): string | undefined;
-  /** Optional call log for outside AI calls (ai_calls). */
-  logAi?(row: Record<string, unknown>): Promise<void>;
+  /** Web search and page reading, already limited for this caller. */
+  web?: Web;
 }
 
 export interface Tool {

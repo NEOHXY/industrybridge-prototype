@@ -9,6 +9,7 @@ import { teamBuilder } from "./team_builder.ts";
 import { AUDITOR_AGENTS } from "./auditor.ts";
 import { NEGOTIATION_AGENTS } from "./negotiation.ts";
 import { JIRA_AGENTS } from "./jira_notify.ts";
+import { partnerHunt } from "./partner_hunt.ts";
 
 export const dummyEcho: AgentDef = {
   name: "dummy_echo",
@@ -35,4 +36,5 @@ export const AGENTS: Record<string, AgentDef> = {
   ...NEGOTIATION_AGENTS,
   ...AUDITOR_AGENTS,
   ...JIRA_AGENTS,
+  "partner.hunt": partnerHunt,
 };

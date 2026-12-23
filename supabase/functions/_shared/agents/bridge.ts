@@ -25,22 +25,22 @@ const TRACKS = ["research", "partner", "open"] as const;
 type Track = typeof TRACKS[number];
 
 export const clamp = (n: unknown, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0)));
-const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+export const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const list = (a: unknown, n: number, len = 60) =>
   [...new Set((Array.isArray(a) ? a : []).map((x) => clip(x, len)).filter(Boolean))].slice(0, n);
 export const words = (s: string, n: number) => { const w = s.trim().split(/\s+/); return w.length <= n ? s.trim() : w.slice(0, n).join(" ") + "…"; };
 
-async function challenge(ctx: AgentContext, id: string) {
+export async function challenge(ctx: AgentContext, id: string) {
   const [c] = await ctx.db.select("challenges", `id=eq.${id}&select=*,organisations(name)`);
   if (!c) throw new Error(`challenge ${id} not found`);
   return c;
 }
-async function brief(ctx: AgentContext, id: string) {
+export async function brief(ctx: AgentContext, id: string) {
   const [b] = await ctx.db.select("challenge_briefs", `challenge_id=eq.${id}&select=*`);
   return b ?? null;
 }
 /** The live feed line; a feed failure never fails the step after its work is saved. */
-async function log(ctx: AgentContext, ch: string, agent: string, note: string) {
+export async function log(ctx: AgentContext, ch: string, agent: string, note: string) {
   try { await ctx.db.rpc("bridge_log", { p_ch: ch, p_agent: agent, p_note: note }); } catch (e) { console.error("bridge_log", (e as Error).message); }
 }
 async function site(ctx: AgentContext) {
@@ -152,12 +152,18 @@ export const scoper: AgentDef = {
 // ======================================================================
 
 export const MAX_EXPERTS = 6, MAX_PARTNERS = 3;
-const fitSchema: Schema = {
+export const fitSchema: Schema = {
   type: "object", required: ["solvers"],
   properties: { solvers: { type: "array", items: { type: "object", required: ["id", "fit_topic"], properties: {
     id: str, fit_topic: int, fit_industry: int, fit_recent: int, fit_impact: int, fit_capacity: int, evidence: str, risks: str,
   } } } },
 };
+
+/** What the five scores mean. The partner hunt scores with the same words and the same code, so its numbers compare. */
+export const SCORING = "Score how well each solver fits the problem, 0-100 on five parts: fit_topic (their work " +
+  "matches the technical problem), fit_industry (they know this industry), fit_recent (recent relevant work), fit_impact " +
+  "(citations, grants, deployed projects), fit_capacity (likely able and willing to take industry work). evidence: one or two " +
+  "sentences that cite ONLY the facts given for that solver. risks: one short line. Score every solver listed, by its id.";
 
 export interface Pool { id: string; type: "expert" | "partner"; name: string; pre: number; facts: string; recentYear: number | null; open: boolean; pubs: string[] }
 
@@ -235,10 +241,7 @@ export const matchmaker: AgentDef = {
 
     const r = await ctx.llm({
       jobClass: "ib:confidential", confidential: true, schema: fitSchema, maxTokens: 2500,
-      system: "You are the Matchmaker. Score how well each solver fits the problem, 0-100 on five parts: fit_topic (their work " +
-        "matches the technical problem), fit_industry (they know this industry), fit_recent (recent relevant work), fit_impact " +
-        "(citations, grants, deployed projects), fit_capacity (likely able and willing to take industry work). evidence: one or two " +
-        "sentences that cite ONLY the facts given for that solver. risks: one short line. Score every solver listed, by its id.",
+      system: "You are the Matchmaker. " + SCORING,
       prompt: `<problem>\n${b.brief_summary}\nKeywords: ${(b.keywords ?? []).join(", ")}\nSkills: ${(b.skills ?? []).join(", ")}\n</problem>\n` +
         `<solvers>\n${short.map((p, i) => `S${i + 1} [${p.type}] ${p.facts}`).join("\n")}\n</solvers>`,
     });

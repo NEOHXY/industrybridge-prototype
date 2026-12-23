@@ -7,6 +7,7 @@ import { AGENTS } from "../_shared/agents/registry.ts";
 import { restDb, restStorage } from "../_shared/db.ts";
 import { createImage } from "../_shared/llm/image.ts";
 import { admin, sendEmail } from "../_shared/email.ts";
+import { serverWeb } from "../_shared/web/server.ts";
 
 Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -21,6 +22,6 @@ Deno.serve(async (req) => {
   const db = restDb(url, key);
   const image = createImage({ store, env });
   const results = await runWorker({ jobs: new SupabaseJobsStore(url, key), llm, agents: AGENTS, db, image, storage: restStorage(url, key),
-    mail: (e) => sendEmail(e, admin()) });
+    mail: (e) => sendEmail(e, admin()), web: serverWeb({ env, store, agent: "scout" }) });
   return Response.json({ ran: results.length, results });
 });

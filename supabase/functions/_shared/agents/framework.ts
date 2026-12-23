@@ -5,6 +5,7 @@ import { EmbedRequest, EmbedResult, Llm, LlmError, LlmRequest, LlmResult } from 
 import type { Db } from "../db.ts";
 import type { ImageFn, ImageRequest } from "../llm/image.ts";
 import type { Email, SendResult } from "../email.ts";
+import type { Web } from "../web/page.ts";
 
 /** Sends one email through sendEmail() (Brevo, demo redirect, email_log, one send per ref). */
 export type Mailer = (e: Email) => Promise<SendResult>;
@@ -26,8 +27,8 @@ export interface Job {
 export interface AgentContext {
   job: Job;
   runId: string;
-  /** llm() with this run's ids filled in, so every call is linked in ai_calls. */
-  llm: (req: Omit<LlmRequest, "ctx">) => Promise<LlmResult>;
+  /** llm() with this run's ids filled in, so every call is linked in ai_calls. `as`: the member of a crew that asks. */
+  llm: (req: Omit<LlmRequest, "ctx"> & { as?: string }) => Promise<LlmResult>;
   embed: (req: Omit<EmbedRequest, "ctx">) => Promise<EmbedResult>;
   /** Service-role database access (worker only). */
   db: Db;
@@ -35,6 +36,8 @@ export interface AgentContext {
   image: (req: Omit<ImageRequest, "ctx">) => ReturnType<ImageFn>;
   storage: Storage;
   mail: Mailer;
+  /** Search the web for companies and read their own pages (partner hunt). */
+  web: Web;
 }
 
 export interface AgentDef {
@@ -59,7 +62,7 @@ export interface WorkerResult { id: string; kind: string; status: "done" | "fail
 
 /** One worker tick: claim due jobs and run each one's agent. */
 export async function runWorker(
-  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; db?: Db; image?: ImageFn; storage?: Storage; mail?: Mailer; now?: () => number },
+  deps: { jobs: JobsStore; llm: Llm; agents: Record<string, AgentDef>; db?: Db; image?: ImageFn; storage?: Storage; mail?: Mailer; web?: Web; now?: () => number },
   max = 5,
 ): Promise<WorkerResult[]> {
   const now = deps.now ?? Date.now;
@@ -85,12 +88,13 @@ export async function runWorker(
     const missing = (what: string) => () => { throw new Error(`${what} not available in this worker`); };
     const ctx: AgentContext = {
       job, runId,
-      llm: (req) => deps.llm({ ...req, ctx: runCtx }),
+      llm: ({ as, ...req }) => deps.llm({ ...req, ctx: as ? { ...runCtx, agent: as } : runCtx }),
       embed: (req) => deps.llm.embed({ ...req, ctx: runCtx }),
       db: deps.db ?? new Proxy({} as Db, { get: () => missing("db") }),
       image: (req) => deps.image ? deps.image({ ...req, ctx: runCtx }) : missing("image")(),
       storage: deps.storage ?? { upload: missing("storage"), read: missing("storage") },
       mail: deps.mail ?? missing("mail"),
+      web: deps.web ?? { search: missing("web"), read: missing("web") },
     };
     try {
       const output = await def.run(p, ctx);
