@@ -27,6 +27,8 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 
 `GROQ_API_KEY`, `GEMINI_API_KEY`, `CF_API_TOKEN` and `CF_ACCOUNT_ID` (or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`), `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `ILMU_API_KEY`, `BREVO_API_KEY`, `WORKER_SECRET` (any long random string). Email (`sendEmail()`, DEMO_MODE / DEMO_INBOX) is Kai Li's #14 code. A missing key just removes that provider from every chain.
 
+Nebius Token Factory (Nebius AI Builder Hackathon): `NEBIUS_API_KEY`, plus two switches. `NEBIUS_PRIMARY=on` puts Nebius first in the website's chains (`NEBIUS_LEAD` in `_shared/llm/config.ts`; the Jira app's agent-llm calls keep the old chain, ILMU keeps Malay work). `NEBIUS_ZDR=on` lets Nebius take confidential work (briefs, agent chats): set it only after Zero Data Retention is turned on in the Token Factory console, because Nebius stores prompts otherwise. With the key but no switches, nothing changes. Check the model ids with llm-ping `{"list":true}`.
+
 ## Deploy and run
 
 Migrations: run the new files in the SQL Editor, in number order (the team does not use `db push`).

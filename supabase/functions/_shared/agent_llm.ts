@@ -3,7 +3,7 @@
 // with no key run our agents: it forwards the request to non-training providers only (Groq, Cloudflare) with our keys,
 // tries the next model when one fails before answering, and caps how much one visitor and everyone together can use.
 // The visitor's own key (BYOK) never comes here: the runtime sends it straight to the router the visitor picked.
-import { CHAINS, type ModelRef, PROVIDERS } from "./llm/config.ts";
+import { chainFor, confidentialOk, type ModelRef, PROVIDERS } from "./llm/config.ts";
 import type { RouterStore } from "./llm/store.ts";
 
 export const AGENT_LIMITS = {
@@ -88,9 +88,10 @@ export function checkBody(b: Body): string | null {
   return null;
 }
 
-/** The agent chain: non-training providers only, whatever config says (confidential briefs pass through here). */
-export function agentChain(): ModelRef[] {
-  return CHAINS["ib:agent"].filter((m) => !PROVIDERS[m.provider].trainsOnData);
+/** The agent chain: non-training providers only, whatever config says (confidential briefs pass through here).
+ *  Website calls lead with Nebius when NEBIUS_PRIMARY=on and NEBIUS_ZDR=on; the Jira app keeps the old chain. */
+export function agentChain(env: (n: string) => string | undefined = () => undefined, jira = false): ModelRef[] {
+  return chainFor("ib:agent", env, { jira }).filter((m) => confidentialOk(PROVIDERS[m.provider], env));
 }
 
 export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<Response> {
@@ -132,7 +133,7 @@ export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<
   }
 
   const tried: string[] = [];
-  const chain = deps.chain ?? agentChain();
+  const chain = deps.chain ?? agentChain(deps.env, !!jira);
   for (let i = 0; i < chain.length; i++) {
     const m = chain[i];
     const p = PROVIDERS[m.provider];
