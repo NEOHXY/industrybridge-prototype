@@ -1,12 +1,13 @@
 -- IndustryBridge · the partner hunt (PLAN.md 8.9): when no company on the list fits a problem, a crew of agents looks for
--- one on the web. Safe to run again. Needs 20261212300100_bridge_agents, 20261212200100_mcp_tools and
--- 20261224300000_public_records_no_mail. Only adds: no existing table or function changes.
+-- one on the web. Safe to run again. Needs 20261212300100_bridge_agents, 20261212200100_mcp_tools,
+-- 20261223100100_jira_bridge and 20261224300000_public_records_no_mail. Only adds: no existing table or function changes.
 --
 --   hunt_partners(challenge)      the client asks for it → job partner.hunt (one at a time; 3 a day per problem, 12 a day in all;
 --                                 a hunt that stopped half way goes on from its board)
 --   partner_hunts                 one row per hunt; board = the shared state of the crew, saved after every phase
 --   hunt_finds                    every company the crew looked at, with quotes and links, also the rejected ones and why
 --   hunt_review(find, action)     the client puts a find aside; an admin adds it to the directory as a public record
+--   jira_on_hunt()                a finished hunt becomes a comment on the Jira work item, when the problem came from there
 --   hunt_recall(words)            server only: companies that an earlier hunt checked
 --
 -- No column here holds an email address or a phone number, on purpose: nobody on this list is ever written to.
@@ -138,6 +139,18 @@ language sql stable security definer set search_path = public as $$
       order by site, checked_at desc) y
     where y.hits >= 3 order by y.hits desc limit least(greatest(p_limit, 0), 5)) x
 $$;
+
+-- a problem that came from Jira hears the result there too, as a comment
+create or replace function public.jira_on_hunt() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.jira_queue(new.challenge_id, 'hunt', 'hunt:' || new.id, jsonb_build_object('hunt_id', new.id));
+  return null;
+end $$;
+revoke all on function public.jira_on_hunt() from public, anon, authenticated;
+drop trigger if exists partner_hunts_jira on public.partner_hunts;
+create trigger partner_hunts_jira after update of status on public.partner_hunts for each row
+  when (new.status = 'done' and old.status is distinct from 'done') execute function public.jira_on_hunt();
 
 revoke all on function public.hunt_partners(uuid), public.hunt_review(uuid, text), public.hunt_recall(text, int) from public, anon, authenticated;
 grant execute on function public.hunt_partners(uuid), public.hunt_review(uuid, text) to authenticated;

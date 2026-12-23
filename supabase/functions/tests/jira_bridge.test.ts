@@ -120,6 +120,17 @@ Deno.test("nobody fits well: the comment says so and offers the student hackatho
   assertEquals(none.posts[0].body.label, "", "nobody matched: no ib-matched label");
 });
 
+Deno.test("the partner hunt: names with their own site, no link that works, nobody contacted", async () => {
+  const w = worker({ partner_hunts: [{ summary: "6 companies looked at in 1 round: 1 fits, 5 rejected with a reason." }],
+    hunt_finds: [{ company: "Film Works Sdn Bhd", site: "filmworks.com.my", state: "Melaka", what: "Makes film, see https://e.vil", score: 79, ask_first: "What is the smallest order?" }] }, TARGET);
+  await w.run({ event: "hunt", challenge_id: CH, hunt_id: K1, ref: "hunt:1" });
+  assertMatch(w.posts[0].body.text, /^IndustryBridge web search for a company\n6 companies looked at in 1 round: 1 fits, 5 rejected with a reason\.\n1\. Film Works Sdn Bhd, filmworks\.com\.my, Melaka \(fit 79\/100\)\. Makes film, see \(link removed\) Ask first: What is the smallest order\?\n\nThey have not joined IndustryBridge and nobody has been contacted\./);
+  assertEquals(w.posts[0].body.label, "");
+  const none = worker({ partner_hunts: [{ summary: "Nobody found: two rounds are the limit." }] }, TARGET);
+  await none.run({ event: "hunt", challenge_id: CH, hunt_id: K1 });
+  assertMatch(none.posts[0].body.text, /You can also open the problem to students there\./);
+});
+
 Deno.test("the hackathon: published, read by the AI jury, decided by the client", async () => {
   const w = worker({
     programs: [{ name: "Cold Room Watch", host_org: "A company in Melaka", deadline_registration: "2027-01-14", deadline_submission: "2027-02-11", prize_pool_rm: 5000 }],
