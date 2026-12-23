@@ -91,6 +91,16 @@ await as(null);
 check('from its own board', await (async () => { const h = await one(`select status, note, board ->> 'phase' p from partner_hunts where id = $1`, [hunt]); return h.status === 'queued' && h.note === null && h.p === 'doubt' && await jobs() === before + 1; })());
 await db.query(`update partner_hunts set status = 'done', board = '{"phase":"done"}' where id = $1`, [hunt]);
 
+// ---- the problem came from Jira ----
+await as(null);
+const con = (await one(`insert into jira_connections (owner_id, name, token_hash) values ($1, 'Plant', repeat('a', 64)) returning id`, [owner])).id;
+const notes = async () => (await db.query(`select payload p from jobs where kind = 'jira.notify' and payload ->> 'event' = 'hunt'`)).rows.map(r => r.p);
+await db.query(`update partner_hunts set status = 'running' where id = $1`, [hunt]); await db.query(`update partner_hunts set status = 'done' where id = $1`, [hunt]);
+check('no comment for a problem that is not in Jira', (await notes()).length === 0);
+await db.query(`insert into jira_links (challenge_id, connection_id, issue_key) values ($1, $2, 'KAN-16')`, [ch, con]);
+await db.query(`update partner_hunts set status = 'running' where id = $1`, [hunt]); await db.query(`update partner_hunts set status = 'done' where id = $1`, [hunt]); await db.query(`update partner_hunts set note = null where id = $1`, [hunt]);
+check('a finished hunt becomes one comment', await (async () => { const n = await notes(); return n.length === 1 && n[0].hunt_id === hunt && n[0].challenge_id === ch; })());
+
 // ---- a few a day ----
 await as('authenticated', owner);
 await db.query(`select hunt_partners($1)`, [ch]); await as(null); await db.query(`update partner_hunts set status = 'failed'`); await as('authenticated', owner);

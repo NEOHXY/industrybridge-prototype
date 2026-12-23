@@ -550,7 +550,7 @@ brief ─▶ Hunt Lead ─┬▶ Scout, lane 1 ─┐
 
 **Nobody is contacted.** The crew has no tool that could write to anybody. Emails and phone numbers are removed before a model reads the page and are never stored. What comes out is a list "Found on the web · not joined" with a quote and a link behind every fact, and the rejected ones with the reason. A company enters the directory only when an admin adds it, and there the database lock of `20261224300000_public_records_no_mail.sql` applies: no address can be stored and no invitation sent until the company itself claims the profile.
 
-**Where it runs.** On the server as job `partner.hunt` (table `partner_hunts`, results in `hunt_finds`, readable by the company that owns the problem and by admins). In the trial the same code runs in the browser and reaches the web through two tools of the `ib-research` MCP server: `search_companies_web` and `read_company_page`.
+**Where it runs.** On the server as job `partner.hunt` (table `partner_hunts`, results in `hunt_finds`, readable by the company that owns the problem and by admins). When the problem came from Jira, the result becomes a comment on the Jira work item. A hunt that stopped half way (busy models) goes on from its board when the company presses the button again. In the trial the same code runs in the browser and reaches the web through two tools of the `ib-research` MCP server: `search_companies_web` and `read_company_page`.
 
 **How we know it works:** tests with fake pages for every rule above (an invented site, an invented quote, a page with orders in it, a private address, a problem word in a search), and live runs on the snack packaging problem, a wastewater problem and one that no company should win.
 
