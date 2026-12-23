@@ -55,6 +55,9 @@ on:
       expert_query:
         description: "After embedding: run this text through ib-match search_experts as a confidential search (like the Matchmaker) and print the ranking"
         default: "Camera-based solder joint defect detection on a PCB SMT line, AOI false calls"
+      switches:
+        description: 'On/off function settings, e.g. "NEBIUS_PRIMARY=on,NEBIUS_ZDR=on,VOICE_LANGUAGE=en-US" (only these names; blank = leave as is)'
+        default: ""
       ping_body:
         description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
         default: "{}"
@@ -138,6 +141,25 @@ jobs:
           code=$(curl -s -o /tmp/sec.out -w '%{http_code}' -X POST "$API/secrets" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
           echo "function secret DEMO_INBOX: HTTP $code"; [ "${code:0:1}" = "2" ] || { head -c 400 /tmp/sec.out; exit 1; }
+
+      - name: Switches (NEBIUS_PRIMARY, NEBIUS_ZDR, VOICE_LANGUAGE)
+        if: ${{ inputs.switches != '' && !inputs.only_ping }}
+        env:
+          SWITCHES: ${{ inputs.switches }}
+        run: |
+          body='[]'
+          IFS=',' read -ra kv <<< "$SWITCHES"
+          for pair in "${kv[@]}"; do
+            name=$(echo "${pair%%=*}" | tr -d ' '); val=$(echo "${pair#*=}" | tr -d ' ')
+            case "$name" in NEBIUS_PRIMARY|NEBIUS_ZDR) [[ "$val" =~ ^(on|off)$ ]] || { echo "$name must be on or off"; exit 1; };;
+              VOICE_LANGUAGE) [[ "$val" =~ ^[a-zA-Z-]{2,10}$ ]] || { echo "bad VOICE_LANGUAGE"; exit 1; };;
+              *) echo "not a switch: $name"; exit 1;; esac
+            body=$(jq -c --arg n "$name" --arg v "$val" '. + [{name:$n,value:$v}]' <<< "$body")
+            echo "$name=$val"
+          done
+          code=$(curl -s -o /tmp/sec.out -w '%{http_code}' -X POST "$API/secrets" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "switches: HTTP $code"; [ "${code:0:1}" = "2" ] || { head -c 400 /tmp/sec.out; exit 1; }
 
       - name: Function secrets present (names only)
         if: ${{ !inputs.only_ping }}

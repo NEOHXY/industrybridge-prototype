@@ -62,3 +62,13 @@ Try it: `insert into jobs (kind, payload) values ('dummy.echo', '{"text":"hello"
 deno test supabase/functions/tests/                 # router + worker, fetch mocked (36 tests)
 cd supabase/tests && node llm_router_sql.test.mjs ../migrations   # claim_jobs, ai_calls, ai_cache
 ```
+
+## voice (phone line, Twilio Voice AI Hackathon)
+
+`voice` answers calls to the IndustryBridge phone number with Twilio ConversationRelay. Logic: `_shared/voice.ts`, tests: `tests/voice.test.ts`.
+
+- Twilio number → Voice configuration → "A call comes in": Webhook, `https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/voice`, HTTP POST.
+- Secret `TWILIO_AUTH_TOKEN` (Twilio console → Account info). Every webhook is checked with `X-Twilio-Signature`; the WebSocket only starts a session with the per-call token from that TwiML.
+- Answers go through agent-llm's code in process (Nebius first when `NEBIUS_PRIMARY=on`, then the free non-training models), with five read-only MCP tools: search_programs, get_program, search_library, search_experts, search_partners. The phone line never writes.
+- `voice_calls` (migration `20261223400100_voice_calls.sql`) keeps each call's conversation so a dropped socket reconnects into the same call. The phone number is stored only as a one-way hash. Limits: 40 turns per call, 10 calls per number per day.
+- Optional `VOICE_LANGUAGE` (default `en-US`), set with the setup workflow's `switches` input. Pressing 0 ends the call.
