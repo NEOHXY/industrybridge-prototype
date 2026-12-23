@@ -18,6 +18,15 @@ export const plain = (v: unknown, n = 400): string => {
 export const rm = (v: unknown): string => `RM ${Math.round(Number(v)).toLocaleString("en-US")}`;
 const day = (d: unknown) => new Date(String(d)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" });
 
+async function post(url: string, token: string | null, body: unknown): Promise<Response> {
+  const res = await io.fetch(url, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
+    headers: { "Content-Type": "application/json", ...(token ? { "X-Automation-Webhook-Token": token } : {}) }, body: JSON.stringify(body),
+  });
+  await res.body?.cancel();
+  return res;
+}
+
 export interface Update { text: string; label?: string; link?: string; milestones?: { title: string; week: number | null; due: string | null }[] }
 
 /** The bid in the form the IndustryBridge app in Jira reads ("Proposal:" on the first line). */
@@ -100,7 +109,7 @@ export const jiraNotify: AgentDef = {
     const target = await ctx.db.rpc<{ hook_url: string | null; hook_token: string | null; issue_key: string | null } | null>("jira_target", { p_ch: ch, p_connection: input.connection_id ?? null });
     if (!target) return { skipped: "not connected" };
     // From Jira there is no "Find solvers" button to press: the search follows the brief by itself. It contacts nobody.
-    if (event === "briefed") await ctx.db.update("challenges", `id=eq.${ch}&status=eq.briefed`, { status: "scouting" });
+    if (event === "briefed" && !input.keep_status) await ctx.db.update("challenges", `id=eq.${ch}&status=eq.briefed`, { status: "scouting" });
     if (!target.hook_url) return { skipped: "no webhook saved" };
     if (ref && (await ctx.db.select("jira_events", `ref=eq.${encodeURIComponent(ref)}&sent_at=not.is.null&select=ref`)).length) return { skipped: "already sent" };
 
@@ -115,16 +124,30 @@ export const jiraNotify: AgentDef = {
     if (!up) return { skipped: "nothing to say" };
     const key = String(event === "test" ? input.issue_key : target.issue_key);
     const text = up.text.slice(0, MAX);
-    const res = await io.fetch(target.hook_url, {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
-      headers: { "Content-Type": "application/json", ...(target.hook_token ? { "X-Automation-Webhook-Token": target.hook_token } : {}) },
-      body: JSON.stringify({ issues: [key], event, text, label: LABEL[event] ?? "", link: up.link ?? "", milestones: up.milestones ?? [] }),
-    });
-    await res.body?.cancel();
+    const res = await post(target.hook_url, target.hook_token, { issues: [key], event, text, label: LABEL[event] ?? "", link: up.link ?? "", milestones: up.milestones ?? [] });
     const error = res.ok ? null : `Jira answered ${res.status}`;
     if (ref) await ctx.db.insert("jira_events", { ref, challenge_id: ch, event, text, sent_at: res.ok ? new Date().toISOString() : null, error }, { upsertOn: "ref" });
     if (error && (res.status === 429 || res.status >= 500)) throw new Error(error);     // worth another try
     return error ? { failed: error } : { sent: event, issue: key };
   },
 };
-export const JIRA_AGENTS: Record<string, AgentDef> = { "jira.notify": jiraNotify };
+
+/** "Send to Jira": the owner's own title and text go to the rule that creates a work item. The rule calls jira-bridge back with the new key. */
+export const jiraCreate: AgentDef = {
+  name: "jira_bridge",
+  async run(input, ctx) {
+    const ch = String(input.challenge_id);
+    const target = await ctx.db.rpc<{ create_url: string | null; create_token: string | null; issue_key: string | null } | null>("jira_target", { p_ch: ch, p_connection: input.connection_id });
+    if (!target?.create_url) return { skipped: "not connected" };
+    if (target.issue_key) return { skipped: "already linked" };
+    const [c] = await ctx.db.select("challenges", `id=eq.${ch}&select=title,problem_text`);
+    if (!c) return { skipped: "challenge not found" };
+    const own = (v: unknown, n: number) => String(v ?? "").replace(/\{\{|\}\}/g, "").trim().slice(0, n);
+    const res = await post(target.create_url, target.create_token, { event: "create", challenge: ch, title: own(c.title, 200).replace(/\s+/g, " "), description: own(c.problem_text, 6000) });
+    if (res.ok) return { sent: "create" };
+    if (res.status === 429 || res.status >= 500) throw new Error(`Jira answered ${res.status}`);
+    await ctx.db.update("jira_events", `challenge_id=eq.${ch}&event=eq.create&sent_at=is.null`, { error: `Jira answered ${res.status}` });
+    return { failed: `Jira answered ${res.status}` };
+  },
+};
+export const JIRA_AGENTS: Record<string, AgentDef> = { "jira.notify": jiraNotify, "jira.create": jiraCreate };

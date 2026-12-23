@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 execFileSync(process.execPath, [path.join(here, '..', 'seed', 'build-seed.mjs')], { stdio: 'ignore' });
 const db = await freshDb(path.join(here, '..', 'migrations'));
 await db.exec(fs.readFileSync(path.join(here, '..', 'seed', 'seed.sql'), 'utf8'));
-await db.exec(fs.readFileSync(path.join(here, '..', 'migrations', '20261223100100_jira_bridge.sql'), 'utf8'));   // safe to run twice
+for (const m of ['20261223100100_jira_bridge', '20261223100200_jira_send']) await db.exec(fs.readFileSync(path.join(here, '..', 'migrations', m + '.sql'), 'utf8'));   // safe to run twice
 const { check, done } = reporter();
 const one = async (q, p = []) => (await db.query(q, p)).rows[0];
 const as = async (role, uid) => { await db.exec('reset role'); await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid ?? '']); if (role) await db.exec(`set role ${role}`); };
@@ -122,6 +122,32 @@ await as('authenticated', owner);
 check('the owner sees the link and the log', (await db.query(`select * from jira_links where challenge_id = $1`, [id])).rows.length === 1);
 await as('authenticated', student);
 check('someone else sees neither', (await db.query(`select * from jira_links`)).rows.length === 0 && (await db.query(`select * from jira_events`)).rows.length === 0);
+
+// ---- the other direction: a challenge from the website becomes a work item ----
+await as('authenticated', owner);
+const send = (ch, re) => fails(`select jira_send($1, $2)`, [con.id, ch], re);
+check('no rule for new work items yet: says so', await send(CH1.id, /creates work items first/));
+check('a bad address is refused here too', await fails(`select jira_set_create($1, 'https://evil.com/x', 's')`, [con.id], /atlassian\.com/));
+await db.query(`select jira_set_create($1, 'https://api-private.atlassian.com/automation/webhooks/jira/a/1/3', 'create-secret')`, [con.id]);
+check('settings say it can create, without the secret', (await one(`select my_jira() r`)).r[0].can_create === true && !JSON.stringify((await one(`select my_jira() r`)).r).includes('create-secret'));
+check('a challenge that is already in Jira is refused', await send(id, /already in Jira/));
+await db.query(`select jira_send($1, $2)`, [con.id, CH1.id]);
+check('pressing twice sends once', await send(CH1.id, /on its way/));
+await as('authenticated', student);
+check('someone else cannot send it', await send(CH1.id, /not found/));
+await as(null);
+check('one job to create it', (await one(`select count(*)::int n from jobs where kind = 'jira.create' and payload ->> 'challenge_id' = $1`, [CH1.id])).n === 1);
+const link = (ch, item, tok = con.token) => one(`select jira_link($1, $2, $3) r`, [hash(tok), ch, JSON.stringify(item)]).then(x => x.r);
+const other = (await one(`insert into challenges (owner_id, title, problem_text) values ($1, 'Not yours', 'x') returning id`, [student])).id;
+await as('authenticated', owner);
+check('the browser cannot link by itself', await fails(`select jira_link('x', $1, '{}')`, [CH1.id], /permission denied/));
+await as('service_role');
+check('a challenge of someone else cannot be linked', await fails(`select jira_link($1, $2, '{"issue":"KAN-50"}')`, [hash(con.token), other], /someone else/));
+check('a work item that is taken cannot be linked again', await fails(`select jira_link($1, $2, '{"issue":"KAN-7"}')`, [hash(con.token), CH1.id], /already linked/));
+check('Jira reports the new key: linked, twice is fine', (await link(CH1.id, { issue: 'kan-60', url: 'https://plant.atlassian.net/browse/KAN-60' })).linked && (await link(CH1.id, { issue: 'KAN-60' })).linked);
+check('the new work item is brought up to date once', (await jobs('invited')).filter(x => x.challenge_id === CH1.id).length === 1);
+await as('authenticated', owner);
+check('the list says where each one started', (await one(`select my_jira() r`)).r[0].items.filter(x => x.from === 'website').map(x => x.issue_key).join() === 'KAN-60');
 
 // ---- target, test comment, disconnecting ----
 await as('authenticated', owner);

@@ -1,6 +1,7 @@
 // Jira bridge, the way in. Two callers:
 //   Jira Automation (header x-ib-jira-token): { issue, title, description, url, deadline } of one work item
 //     → an invite-only challenge; the Scoper starts. The answer's `message` is what the rule writes back as a comment.
+//     with { challenge } as well: the work item was made from a challenge on the website → the two are linked
 //   the signed client page (ch + ck): action "shortlist" (read) and "invite" { track, candidates }
 // All rules are in the jira_* database functions; this file only checks who is calling.
 import { clientUrl, verify } from "./links.ts";
@@ -42,12 +43,16 @@ export async function handleJiraBridge(req: Request, deps: JiraBridgeDeps): Prom
       // 200 with ok:false for what a person can fix in Jira: a failed web request stops the rule, and then nobody would see why.
       if (!/^ibj_[0-9a-f]{64}$/.test(token.trim())) return reply(401, { ok: false, message: "This Jira connection is not valid. Make a new one on IndustryBridge." });
       if (!p) return reply(200, { ok: false, message: "IndustryBridge could not read the web request. Copy its body again from the IndustryBridge setup page." });
-      const { data, error } = await deps.rpc("jira_intake", { p_token_hash: await sha256(token.trim()), p_item: p });
+      const p_token_hash = await sha256(token.trim());
+      if (p.challenge !== undefined && !UUID.test(String(p.challenge))) return reply(200, { ok: false, message: "IndustryBridge: this rule did not send a challenge id." });
+      const { data, error } = p.challenge === undefined ? await deps.rpc("jira_intake", { p_token_hash, p_item: p })
+        : await deps.rpc("jira_link", { p_token_hash, p_ch: String(p.challenge), p_item: p });
       if (error?.code === "P0002") return reply(401, { ok: false, message: error.message });
       if (error?.code === "P0001") return reply(200, { ok: false, message: `IndustryBridge: ${error.message}` });
       if (error) throw new Error(error.message);
       const link = await clientUrl(deps.secret, await deps.siteUrl(), data.challenge_id);
-      const message = data.created ? `Sent to IndustryBridge. The brief comes here in a few minutes. Follow it: ${link}`
+      const message = data.linked ? `This work item came from IndustryBridge. Updates will appear here. Open it there: ${link}`
+        : data.created ? `Sent to IndustryBridge. The brief comes here in a few minutes. Follow it: ${link}`
         : data.updated ? `IndustryBridge has the new text and is writing the brief again. Follow it: ${link}`
         : `IndustryBridge already has this work item (${String(data.status).replace(/_/g, " ")}). Follow it: ${link}`;
       return reply(200, { ok: true, message, status: data.status, created: data.created, client_link: link });
