@@ -15,7 +15,7 @@ async function as(role, q, p = []) {
   await db.exec(`set role ${role}`);
   try { return { rows: (await db.query(q, p)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec('reset role'); }
 }
-const U = 'https://ib-sponsor-scout.netlify.app/sponsor_scout', O = 'https://ib-sponsor-scout.netlify.app';
+const U = 'https://scout.example.org/sponsor_scout', O = 'https://scout.example.org';
 const rec = (v, m = 'sha256-M', n = 'sha256-N') => as('service_role', `select trust_record($1,$2,$3,$4,$5,'{}'::jsonb) r`, [U, O, m, n, v]);
 
 for (const role of ['anon', 'authenticated']) {

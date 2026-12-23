@@ -344,7 +344,7 @@ the median.
 ### 3.8 bridge and sponsors (link agents)
 
 - **bridge**: a link to the `bridge-match` network (same origin). Passes the user's request and `sly_data` (same site, so allowed). No LLM call of its own.
-- **sponsors**: a link (via `links.json` name `sponsors`) to the `sponsor-scout` network on the second Netlify origin. The runtime shows the trust card (`verify_agent`) and asks for approval before the first call. Sends only public program fields (theme, audience, dates, topics). Never `sly_data`, never keys.
+- **sponsors**: a link (via `links.json` name `sponsors`) to the `sponsor-scout` network at its own address (`peers/sponsor-scout/`). The runtime shows the trust card (`verify_agent`) and asks for approval before the first call. Sends only public program fields (theme, audience, dates, topics). Never `sly_data`, never keys.
 
 ---
 
@@ -474,9 +474,9 @@ on your own; a human does. Never mention any internal budget figure.
 
 ---
 
-## 5. Network `sponsor-scout` (second origin)
+## 5. Network `sponsor-scout` (the peer)
 
-Second Netlify site; loaded by `industrybridge` as a peer after the trust card and user approval. It never receives keys or `sly_data`.
+Published from `peers/sponsor-scout/` on GitHub Pages; loaded by `industrybridge` as a peer after the trust card and user approval. It never receives keys or `sly_data`.
 
 ### 5.1 sponsor_ranker (front)
 

@@ -18,7 +18,7 @@ import { admin, esc, sendEmail } from '../_shared/email.ts';
 import { clientUrl, linkSecret, solverUrl, verify } from '../_shared/links.ts';
 
 const ALLOWED_ORIGINS = [
-  /^https:\/\/neohxy\.github\.io$/, /^https:\/\/moyu0717\.github\.io$/, /^https:\/\/[a-z0-9-]+\.netlify\.app$/,
+  /^https:\/\/neohxy\.github\.io$/, /^https:\/\/moyu0717\.github\.io$/,
   /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/,
 ];
 const SOLVER = new Set(['bid', 'respond', 'submitBid', 'respondCounter', 'askQuestion', 'optout', 'undoOptout']);

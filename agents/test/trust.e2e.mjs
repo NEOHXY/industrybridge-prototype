@@ -3,13 +3,16 @@
 //   green -> the card sits inside the normal prompt; the visitor still decides (here: Decline)
 //   trust.html renders a card from the trust service
 //   node agents/test/trust.e2e.mjs [http://127.0.0.1:8099/agents/]   (serve the repo root first)
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const BASE = process.argv[2] || "http://127.0.0.1:8099/agents/";
 const ROUTER = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/agent-llm";
 const TRUST = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-trust";
-const PEER_HOST = "ib-sponsor-scout.netlify.app";
+// the peer the page really links to
+const PEER_URL = JSON.parse(readFileSync(new URL("../links.json", import.meta.url), "utf8")).networks.industrybridge.sponsors;
+const PEER_HOST = new URL(PEER_URL).host;
 const fails = [];
 const ok = (c, what) => { console.log(`${c ? "PASS" : "FAIL"} ${what}`); if (!c) fails.push(what); };
 
@@ -20,7 +23,7 @@ const call = (name, args) => sse([{ choices: [{ index: 0, delta: { role: "assist
 
 function card(verdict) {
   return {
-    verdict, network_url: `https://${PEER_HOST}/sponsor_scout`, origin: `https://${PEER_HOST}`, network: "sponsor_scout",
+    verdict, network_url: PEER_URL, origin: `https://${PEER_HOST}`, network: "sponsor_scout",
     checks: { https: true, origin_allowed: true, reachable: true, valid: true, digest_match: verdict === "green", first_seen: false,
       pinned_by: "team", pinned_at: "2026-12-17T00:00:00Z", history: { red_checks: verdict === "red" ? 1 : 0 } },
     sri: { manifest: "sha256-AAAA", network: "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBB" },
@@ -75,12 +78,12 @@ async function run(verdict) {
   }
   const t0 = Date.now();
   while (Date.now() - t0 < 15000 && await page.locator(".ns-inputbar[data-turn-active='true']").count()) await page.waitForTimeout(300);
-  ok(trustCalls.length >= 1 && trustCalls[0] === `https://${PEER_HOST}/sponsor_scout`, `trust service asked about the peer address (${trustCalls[0]})`);
+  ok(trustCalls.length >= 1 && trustCalls[0] === PEER_URL, `trust service asked about the peer address (${trustCalls[0]})`);
   ok(peerRequests.length === 0, `the peer site was never contacted (${peerRequests.length} request(s))`);
   ok(/does not prove/.test(await cardEl.innerText()), "the card says it cannot prove honesty");
   ok(errors.length === 0, `no page errors ${errors.join(" | ")}`);
   if (verdict === "red") {
-    await page.goto(new URL("trust.html?url=" + encodeURIComponent(`https://${PEER_HOST}/sponsor_scout`), BASE).href);
+    await page.goto(new URL("trust.html?url=" + encodeURIComponent(PEER_URL), BASE).href);
     await page.waitForSelector("#out .ib-trust", { timeout: 10000 });
     ok((await page.locator("#out .ib-trust").getAttribute("data-verdict")) === "red", "trust.html shows the card");
     await page.screenshot({ path: process.env.SHOT || "/tmp/trust-e2e.png" }).catch(() => {});

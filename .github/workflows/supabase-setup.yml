@@ -255,7 +255,7 @@ jobs:
             where id = '$po' and step = 'pick' and drafts -> 0 ->> 'kind' = 'code'" > /dev/null
           /tmp/sql.sh "select brief, drafts, chosen, template, image_url, image_model, qa, error from public.posters where id = '$po'" | jq '.[0]'
           /tmp/sql.sh "select layers -> 'facts' as facts from public.posters where id = '$po'" | jq -c '.[0].facts'
-          echo "preview: https://industrybridge.netlify.app/poster/preview.html?poster=$po"
+          echo "preview: https://neohxy.github.io/industrybridge-prototype/poster/preview.html?poster=$po"
           /tmp/sql.sh "select status, left(coalesce(note,''),400) as note, started_at from public.agent_runs where agent = 'poster_designer' order by started_at desc limit 8" | jq -c '.[]'
 
       - name: Demo Bridge Match (CH001 Draft -> Selecting through the cron worker)

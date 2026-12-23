@@ -27,13 +27,13 @@ function store() {
     },
   };
 }
-const PEER = "https://ib-sponsor-scout.netlify.app";
+const PEER = "https://scout.example.org";
 const files = (net = NETWORK) => ({ [`${PEER}/agent-manifest.json`]: MANIFEST, [`${PEER}/sponsor_scout.network.json`]: net });
 
 Deno.test("only public https host names are fetched (no SSRF)", () => {
   for (const bad of ["http://x.com/a", "https://127.0.0.1/a", "https://localhost/a", "https://[::1]/a", "https://db.internal/a",
     "https://u:p@x.com/a", "https://x.com:8443/a", "file:///etc/passwd", "https://intranet/a"]) assertEquals(safeUrl(bad), null, bad);
-  assert(safeUrl("https://ib-sponsor-scout.netlify.app/sponsor_scout"));
+  assert(safeUrl("https://scout.example.org/sponsor_scout"));
 });
 
 Deno.test("both address forms locate the manifest and network", () => {
@@ -64,7 +64,7 @@ Deno.test("first sight is amber and pins; same files green; changed files red", 
 
 Deno.test("http, refused origins, missing network, broken files, a site that does not answer", async () => {
   const s = store();
-  const http = await verifyAgent("http://ib-sponsor-scout.netlify.app/sponsor_scout", { fetch: site(files()).f, ...s });
+  const http = await verifyAgent("http://scout.example.org/sponsor_scout", { fetch: site(files()).f, ...s });
   assertEquals(http.verdict, "red");
   const sx = site(files());
   const denied = await verifyAgent(`${PEER}/sponsor_scout`, { fetch: sx.f, ...s, denyOrigins: [PEER] });

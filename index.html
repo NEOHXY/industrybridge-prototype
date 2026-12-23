@@ -3877,7 +3877,7 @@ async function makeCert(ev){
   t(`${ev.type} · ${ev.format} · organised by ${ev.organiser}`,770,'400 26px Inter, Arial','#55554f');
   const d=new Date(ev.date);t(`${d.getDate()} ${MON_L[d.getMonth()]} ${d.getFullYear()}`,830,'600 28px Inter, Arial');
   g.textAlign='left';g.font='400 22px Inter, Arial';g.fillStyle='#55554f';g.fillText('Certificate ID '+certId(ev,name),120,H-120);
-  g.textAlign='right';g.fillText('Verify at industrybridge.netlify.app',W-120,H-120);
+  g.textAlign='right';g.fillText('Verify at neohxy.github.io/industrybridge-prototype',W-120,H-120);
   g.strokeStyle='#1b2215';g.lineWidth=2;[[W/2-420,W/2-120],[W/2+120,W/2+420]].forEach(([a,b])=>{g.beginPath();g.moveTo(a,950);g.lineTo(b,950);g.stroke()});
   g.textAlign='center';g.font='400 22px Inter, Arial';g.fillText(ev.organiser,W/2-270,985);g.fillText('IndustryBridge',W/2+270,985);
   return c;

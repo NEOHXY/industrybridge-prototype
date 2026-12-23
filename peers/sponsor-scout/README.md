@@ -8,12 +8,11 @@ cross-origin peer: the visitor's browser fetches these files and runs them local
 | `sponsor_ranker` (front) | ranks at most 5 likely sponsors from past Malaysian events, with evidence | `outreach_writer`, MCP `ib-data` → `search_library` (read only) |
 | `outreach_writer` | drafts a first message for the organiser to edit and send | none |
 
-## Deploy (Netlify, free)
+## Where it runs
 
-1. Netlify → Add new site → Import from Git → this repository.
-2. Site name: `ib-sponsor-scout` (the IndustryBridge `agents/links.json` points at `https://ib-sponsor-scout.netlify.app/sponsor_scout`; if you pick another name, change that one line).
-3. Base directory `peers/sponsor-scout`, build command empty, publish directory `.`.
-4. Deploy. Open `https://ib-sponsor-scout.netlify.app/agent-manifest.json`: it must load, with the header `Access-Control-Allow-Origin: *` (set in `netlify.toml`).
+GitHub Pages publishes this folder with the rest of the repository, so there is nothing to deploy by hand:
+`https://neohxy.github.io/industrybridge-prototype/peers/sponsor-scout/sponsor_scout` (the address in `agents/links.json`).
+GitHub Pages sends `Access-Control-Allow-Origin: *`, which other sites' browsers need to read the files.
 
 ## Rules
 

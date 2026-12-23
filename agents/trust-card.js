@@ -1,6 +1,6 @@
 // IndustryBridge trust card (T2.6, #28, PLAN 8.7.5). Plain ES module, no dependencies; reusable on any site.
 //   import { verifyAgent, trustCardHtml, trustCheck } from "./trust-card.js";
-//   const card = await verifyAgent("https://ib-sponsor-scout.netlify.app/sponsor_scout");   // ib-trust MCP verify_agent
+//   const card = await verifyAgent("https://neohxy.github.io/industrybridge-prototype/peers/sponsor-scout/sponsor_scout");   // ib-trust MCP verify_agent
 //   el.innerHTML = trustCardHtml(card);
 // trustCheck(info) is the hook the agent runtime calls before it asks the visitor to approve a peer
 // (boot(..., { trustCheck })): green and amber cards are shown inside the prompt; a red card blocks the contact.

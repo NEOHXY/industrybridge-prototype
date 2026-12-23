@@ -29,7 +29,7 @@ The rebuild is entered in two hackathons. Their rules set the dates and some of 
 ## 01 / In short
 
 - **Goal:** rebuild IndustryBridge as a normal standalone web app with its own database, login and AI agents, keeping only the existing HTML pages (index.html and the bridge pages). AppSheet, Google Sheets, Apps Script and Make are not migrated: they are switched off at the end, and nothing from them is kept running or kept compatible.
-- **Target stack:** a static frontend on Netlify, plus Supabase for everything else: Postgres, Google login, Storage, Edge Functions and pg\_cron. All AI calls run server-side through one shared `llm()` helper (Gemini first, Groq as backup).
+- **Target stack:** a static frontend on GitHub Pages, plus Supabase for everything else: Postgres, Google login, Storage, Edge Functions and pg\_cron. All AI calls run server-side through one shared `llm()` helper (Gemini first, Groq as backup).
 - **Size of the job:** most of the work is building the backend the HTML pages need (the features behind roughly 400 AppSheet actions and 220 formula columns) and rewriting the agents in TypeScript, using the 2,600 lines of Apps Script only as a reference. Data is not migrated; a seed script loads a chosen demo dataset.
 - **Order:** schema and demo seed first. Then the API the bridge pages need. Then the agents and scheduled jobs. Then wire index.html and add the screens that only existed in AppSheet.
 - **Effort:** about 5 weeks for one person full time (Phases 0 to 5 in section 10). With 3 people working in parallel after M10, about 2 to 3 weeks.
@@ -342,7 +342,7 @@ The site publishes its agents as a data-only network that any conforming browser
 
 - **Grounded capabilities:** read tools come from our MCP servers (8.7), writes are registered same-site actions that call Supabase RPCs, e.g. `search_programs`, `search_experts` (pgvector), `create_challenge`, `shortlist`, `draft_invite`, `save_proposal`. Every write asks the user to confirm first, as the spec requires.
 - **Router and keys:** the site default goes through our Edge Function proxy (rate-limited), so visitors need no key. BYOK is optional and stays in localStorage; it is never sent to peers or put in prompts.
-- **Peer network:** a small `sponsor-scout` network on a second free origin (another Netlify site) that ranks sponsors from the library data. It shows cross-site loading, consent before contact, and that the peer never gets the key or private fields.
+- **Peer network:** a small `sponsor-scout` network at a second address (`peers/sponsor-scout/`, on GitHub Pages) that ranks sponsors from the library data. It shows cross-site loading, consent before contact, and that the peer never gets the key or private fields.
 - **Spec checks to show in the video:** two-agent network from HTTPS; run with the default router; an internal agent plus one action; load the peer after approval; peer gets no key and no `sly_data`; visible errors for a bad network, a cycle, over-budget and a denied origin.
 - **Split of work:** the browser network is the interactive face (ask, brief, shortlist, compare). Scheduled and slow work (Event Scout, email, embeddings, nightly jobs) stays in Edge Functions and pg\_cron; the browser agents only start those jobs.
 
@@ -356,7 +356,7 @@ Theme for both submissions: **"Every person gets an agent."** Students, experts 
 | --- | --- | --- | --- |
 | `industrybridge` | concierge | program\_scout, team\_builder, coach, program\_designer, judge panel (8.7.3), bridge, sponsors | our site |
 | `bridge-match` | scoper | router, matchmaker, guardian, messenger, proposal\_analyst, procurement (8.7.1) | our site; no private data, so any site can load it as a peer |
-| `sponsor-scout` | sponsor\_ranker | outreach\_writer | a second Netlify site (the cross-origin peer) |
+| `sponsor-scout` | sponsor\_ranker | outreach\_writer | its own address on GitHub Pages (the peer) |
 | personal agents (8.7.1) | the person's agent | one per claimed profile | `/agents/u/<handle>/` on our site, generated from the profile |
 
 | MCP server (read only) | Tools |
@@ -374,7 +374,7 @@ Rule for every feature: **MCP reads, registered actions write** (the runtime ask
 - **Latency:** each agent hop is one LLM call (about 1–5 s), so a chain of 4–6 agents takes 10–30 s. Stream partial results and show the agent graph so waiting looks like work. Keep demo runs cached so the video never stalls.
 - **Browser runtime:** agents run in the visitor's browser, so a closed tab stops them. Anything that must finish (email, scouting, nightly jobs) stays in Edge Functions.
 - **Spec rules (Cognizant):** user confirm before every write, approval before every outside site, limits on depth and calls, no key or `sly_data` sent to peers. These apply to every feature below.
-- **Free tiers:** Supabase (500 MB database, Edge Function invocation cap, project pauses without M24), Netlify (bandwidth and build minutes), Brevo 300 emails a day.
+- **Free tiers:** Supabase (500 MB database, Edge Function invocation cap, project pauses without M24), GitHub Pages (bandwidth), Brevo 300 emails a day.
 
 #### 8.7.1 Personal agents that bid and negotiate
 
@@ -641,7 +641,7 @@ Two jobs: wire the existing HTML to the new backend, replacing the hard-coded de
 | Expert / company | bid room, questions, profile, opt-out | yes | proposals, qna, experts, optouts |
 | Admin | review queue (scraped events, sources, mentor applications, claims, outreach drafts); agent run log | no | scraped\_items, sources, agent\_runs |
 
-Shared work: an `api.js` wrapper around supabase-js; role-based menus; about 220 AppSheet formula columns as reference (half are SVG cards, which the HTML already draws; half are stats and statuses that become SQL views); Realtime for Meetup Hall and live.html; uploads straight to Storage; meetup.html uses the logged-in user instead of `?me=`; one codebase on Netlify.
+Shared work: an `api.js` wrapper around supabase-js; role-based menus; about 220 AppSheet formula columns as reference (half are SVG cards, which the HTML already draws; half are stats and statuses that become SQL views); Realtime for Meetup Hall and live.html; uploads straight to Storage; meetup.html uses the logged-in user instead of `?me=`; one codebase on GitHub Pages.
 
 ## 10 / Phases
 
@@ -667,7 +667,7 @@ Four phases, dated by the two deadlines (all times MYT). Estimates assume two to
 | M6 | Demo seed written fresh as SQL/JSON fixtures in the repo, with no import from the old sheets: demo programs, teams, 12 students, a factory challenge, experts from OpenAlex (public), partners and past hackathons from public sources; all flagged `is_demo` | M3–M5 | a fresh database plus the seed shows the full demo story |
 | M7 | RLS policies for student, mentor, organiser, client, expert/partner, admin | M3–M5 | one passing test per role |
 | M8 | `bridge` API, designed fresh around what the bridge pages need (solver bid room, client bid room, live view, profile and claim, opt-out, Meetup Hall); signed links for solvers and clients who are not logged in. The old 19 endpoints are a feature checklist, not a contract | M4, M5 | every action the pages offer works against the new API |
-| M9 | Update bridge-pages.js, the challenge/live/profile/optout/reset pages and index.html meetup mode to the new API; links point at Netlify | M8 | no page calls script.google.com |
+| M9 | Update bridge-pages.js, the challenge/live/profile/optout/reset pages and index.html meetup mode to the new API; links point at GitHub Pages | M8 | no page calls script.google.com |
 | M10 | Agent framework: jobs table and worker, status-change trigger → job, `llm()` (Gemini → Groq, JSON schema, retry), agent\_runs and ai\_calls logging | M4, M5 | a dummy agent runs from a status change and is logged |
 | M11 | Scoper + Router + Route Compare | M10 | a new challenge gets a brief, route scores and a recommendation |
 | M12 | Research Scout + S1 Matchmaker with pgvector | M10, M6 | the seeded CH001 gets a sensible shortlist with evidence |
@@ -681,7 +681,7 @@ Four phases, dated by the two deadlines (all times MYT). Estimates assume two to
 | M20 | Frontend data layer: `api.js`, login, roles; remove the localStorage demo backend | M7 | data survives refresh and a different computer |
 | M21 | Screens that only existed in AppSheet: organiser program management, submissions and scoring, mentor desk, client flow, admin review queue | M20 | nobody needs AppSheet for daily work |
 | M22 | Clean up the old browser-side agents: one copy of each prompt, shared by the Edge Functions and the agent network (M26); delete the direct personal-key Gemini calls and the fake browser Guardian | M11–M16 | no page calls generativelanguage.googleapis.com directly; LLM calls go through the router |
-| M23 | Final check: run the full demo on the new stack only; remove leftover code that calls the old system (Apps Script URLs, Cloudflare relay, Streamlit copy) from the repo | all above | the demo runs end to end on Supabase + Netlify/GitHub Pages; grep finds no script.google.com |
+| M23 | Final check: run the full demo on the new stack only; remove leftover code that calls the old system (Apps Script URLs, Cloudflare relay, Streamlit copy) from the repo | all above | the demo runs end to end on Supabase + GitHub Pages; grep finds no script.google.com |
 | M24 | Keep-alive: GitHub Actions workflow on a daily cron that reads one row through the Supabase REST API with the public anon key | M2 | the workflow shows a green run each day; the project never pauses |
 | M25 | ForgeHacks submission: README (problem, users, AI use, architecture diagram, what was built in the week vs prior work), ≤ 3 min video, screenshots | Phase 1 tickets | submitted on Devpost before Dec 28 01:00 MYT |
 | M26 | Agent network files (manifest, network JSON, links.json) + browser runtime + agent chat panel + registered actions with confirm-before-write (8.6) | M11, M12, M16, M20 | a visitor with no key runs concierge → matchmaker and gets a shortlist on the live site |
@@ -791,7 +791,7 @@ Owners by area: **Kai Li** database and backend services; **celine** AI router, 
 | T2.2 | `bridge` API with signed links for solvers and clients (M8) | Kai Li | T1.1 | every bid-room action works |
 | T2.3 | Existing bridge pages and meetup mode moved to the new API (M9) | XinYi | T2.2 | pages work against Supabase |
 | T2.4 | Personal agents: per-profile networks, My agent settings, offers table, `make_offer` floor check, procurement agent, negotiation (M30) | celine (agents) + Kai Li (offers, floor check) + XinYi (settings, bid room) | T2.1, T2.2 | three expert agents negotiate; no offer under a floor; nothing binds without accept |
-| T2.5 | Peer `sponsor-scout` on a second Netlify site; BYOK screen; spec error cases (M27) | XinYi | T2.1 | all seven spec checks in 8.6 can be shown |
+| T2.5 | Peer `sponsor-scout` at its own GitHub Pages address; BYOK screen; spec error cases (M27) | XinYi | T2.1 | all seven spec checks in 8.6 can be shown |
 | T2.6 | Trust card + red team suite (M34) | celine | T2.4, T2.5 | every auditor attack blocked; tampered peer shows a red card |
 | T2.7 | Event Scout adapters (Devpost, Luma, web, RSS, Instagram via Apify; Malay posts via ILMU) and Vendor Scout (M18, M13) | Kai Li | T1.3 | new events appear daily with no duplicates |
 | T2.8 | pg\_cron jobs: worker, reminders, close expired, outreach drafts, newsletter (M19) | Kai Li | T1.5, T2.7 | each job runs on time and logs |
