@@ -50,9 +50,10 @@ on:
         type: boolean
         default: false
       demo_hunt:
-        description: "The partner hunt crew looks on the web for a demo problem; prints what it found and removes it again (PLAN.md 8.9)"
-        type: boolean
-        default: false
+        description: "Partner hunt on the server (PLAN.md 8.9). run = a sample problem: the crew looks on the web and one company is invited (the mail goes to our own inbox). clean = remove that sample problem"
+        type: choice
+        options: ["no", "run", "clean"]
+        default: "no"
       demo_program:
         description: "One sentence -> full program plan with program_designer; prints the plan (#16)"
         default: ""
@@ -377,20 +378,45 @@ jobs:
           /tmp/sql.sh "select status, left(coalesce(note,''),300) as note, output from public.agent_runs where agent = 'procurement' order by started_at desc limit 1" | jq -c '.[]'
           echo "public card:"; /tmp/sql.sh "select public.public_agent('demo-dx01') as card" | jq -c '.[0].card'
 
-      - name: Demo partner hunt (a demo problem, through the cron worker, started as its owner would)
-        if: ${{ inputs.demo_hunt }}
+      - name: Demo partner hunt (a sample problem, through the cron worker, started as its owner would)
+        if: ${{ inputs.demo_hunt == 'run' || inputs.demo_hunt == 'clean' }}
         run: |
-          read -r CH ME < <(/tmp/sql.sh "select c.id, c.owner_id, c.code, c.status from public.challenges c where c.is_demo and c.owner_id is not null and c.status in ('shortlisted', 'invited', 'receiving') and exists (select 1 from public.challenge_briefs b where b.challenge_id = c.id) order by c.code limit 1" | tee /dev/stderr | jq -r '.[0] | "\(.id // "") \(.owner_id // "")"')
-          [ -n "$ME" ] || { echo "no demo problem with a shortlist"; exit 1; }
-          H=$(/tmp/sql.sh "select set_config('request.jwt.claims', '{\"sub\":\"$ME\",\"role\":\"authenticated\"}', true); select public.hunt_partners('$CH') as id" | jq -r '.[0].id // empty')
-          [ -n "$H" ] || { echo "hunt_partners did not start"; exit 1; }
-          for i in $(seq 1 40); do sleep 15
+          # hidden records that only this sample made go too
+          /tmp/sql.sh "with c as (select id from public.challenges where code = 'HUNTDEMO' and is_demo), p as (select k.partner_id id from public.candidates k join c on c.id = k.challenge_id where k.partner_id is not null),
+            d as (delete from public.challenges where id in (select id from c) returning id)
+            select array_agg(p.id) ids, (select count(*) from d) n from p" | tee /tmp/old.json | jq -c '.[0] | {removed: .n}'
+          OLD=$(jq -r '.[0].ids // [] | map("\u0027" + . + "\u0027") | join(",")' /tmp/old.json)
+          [ -z "$OLD" ] || /tmp/sql.sh "delete from public.partners p where p.id in ($OLD) and p.hidden and not p.verified and p.claimed_by is null and not exists (select 1 from public.candidates k where k.partner_id = p.id)" > /dev/null
+          [ "${{ inputs.demo_hunt }}" = run ] || exit 0
+
+          cat > /tmp/hunt.sql <<'EOF'
+          with c as (insert into public.challenges (code, owner_id, org_id, title, problem_text, budget_band, status, is_demo)
+            select 'HUNTDEMO', owner_id, org_id, 'Sample: static from our old floor is killing chips',
+              'Our anti-static floor is 11 years old and worn. Since the dry season, chips fail after we handle them, and the auditor measured a floor resistance far above the limit. We need about 900 square metres renewed or coated while the line keeps running, and somebody who measures it every year. This is a flooring job, not research.',
+              'RM 100k - 250k', 'shortlisted', true from public.challenges where code = 'CH001' and is_demo returning id, owner_id),
+          b as (insert into public.challenge_briefs (challenge_id, brief_summary, domain, keywords, deliverables, track_research, track_partner, track_open)
+            select id, 'A chip factory needs about 900 square metres of worn anti-static floor renewed in stages while production runs, with a yearly resistance check.', 'electronics manufacturing',
+              array['ESD flooring', 'anti-static coating', 'cleanroom floor', 'floor resistance test'], array['renewed ESD floor', 'resistance report', 'yearly check'], 20, 95, 10 from c)
+          select id, owner_id from c
+          EOF
+          read -r CH ME < <(/tmp/sql.sh -f /tmp/hunt.sql | jq -r '.[0] | "\(.id // "") \(.owner_id // "")"')
+          [ -n "$ME" ] || { echo "no sample problem"; exit 1; }
+          me() { /tmp/sql.sh "select set_config('request.jwt.claims', '{\"sub\":\"$ME\",\"role\":\"authenticated\"}', true), set_config('request.jwt.claim.sub', '$ME', true); $1"; }
+          H=$(me "select public.hunt_partners('$CH') as id" | jq -r '.[0].id // empty'); [ -n "$H" ] || { echo "hunt_partners did not start"; exit 1; }
+          for i in $(seq 1 48); do sleep 15
             r=$(/tmp/sql.sh "select status, round, board ->> 'phase' as phase, left(coalesce(note, summary, ''), 200) as says from public.partner_hunts where id = '$H'" | jq -c '.[0]')
-            echo "$(date -u +%H:%M:%S) $r"; case "$r" in *'"done"'*|*'"failed"'*) break;; esac; done
-          /tmp/sql.sh "select agent, status, left(coalesce(note, ''), 260) as note from public.agent_runs where challenge_id = '$CH' and started_at > (select created_at from public.partner_hunts where id = '$H') order by started_at" | jq -c '.[]'
-          /tmp/sql.sh "select company, site, score, verdict, jsonb_array_length(facts) as quotes, left(coalesce(reason, objection), 160) as against from public.hunt_finds where hunt_id = '$H' order by score desc nulls last" | jq -c '.[]'
-          /tmp/sql.sh "delete from public.partner_hunts where id = '$H'" > /dev/null   # the demo problem stays as it was
-          case "$r" in *'"done"'*) ;; *) exit 1;; esac
+            echo "$(date -u +%H:%M:%S) $r"; case "$r" in *'"status":"done"'*|*'"status":"failed"'*) break;; esac; done
+          note() { /tmp/sql.sh "select agent, status, left(coalesce(note, ''), 260) as note from public.agent_runs where challenge_id = '$CH' order by started_at" | jq -c '.[]'; }
+          /tmp/sql.sh "select id, company, site, score, verdict, jsonb_array_length(facts) as quotes, left(coalesce(reason, objection), 160) as against from public.hunt_finds where hunt_id = '$H' order by score desc nulls last" | tee /tmp/finds.json | jq -c '.[] | del(.id)'
+          F=$(jq -r 'map(select(.verdict != "rejected"))[0].id // empty' /tmp/finds.json); [ -n "$F" ] || { note; echo "nobody to invite"; exit 1; }
+
+          me "select public.hunt_invite('$CH', array['$F']::uuid[]) as invited" | jq -c '.[0]'
+          for i in $(seq 1 16); do sleep 15; st=$(/tmp/sql.sh "select status from public.challenges where id = '$CH'" | jq -r '.[0].status'); echo "$(date -u +%H:%M:%S) $st"; [ "$st" = inviting ] || break; done
+          note
+          /tmp/sql.sh "select i.subject, i.body, i.email_to, i.guardian_result, i.sent_at is not null as sent from public.invitations i join public.candidates k on k.id = i.candidate_id where k.challenge_id = '$CH'" | jq '.[0]'
+          # who got it: never the address itself, this log is public
+          /tmp/sql.sh "select kind, demo_redirected, original_to, to_email like '%.test' as to_is_stand_in, error is null as accepted from public.email_log where original_to like '%@not-joined.test' order by created_at desc limit 1" | jq -c '.[0]'
+          [ "$st" = invited ]
 
       - name: Demo one sentence -> program (#16)
         if: ${{ inputs.demo_program != '' }}
