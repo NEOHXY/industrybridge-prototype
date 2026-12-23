@@ -27,6 +27,10 @@ export function siteOf(url: string): string | null {
   return h.replace(/^www\./, "");
 }
 
+const DIRECTORIES = /(^|\.)(linkedin|facebook|instagram|youtube|tiktok|twitter|x|wikipedia|google|bing|alibaba|aliexpress|made-in-china|globalsources|indiamart|tradeindia|exporthub|ec21|kompass|dnb|zoominfo|crunchbase|bloomberg|reuters|marketscreener|yellowpages|businesslist|newpages|exabytes|jobstreet|hiredly|indeed|glassdoor|ricebowl|maukerja|shopee|lazada|carousell|mudah|lelong|amazon|ebay|medium|blogspot|slideshare|scribd|issuu|interzoo|thomasnet|europages|sourceready|cphi-online|packaging-labelling|pharmaceutical-tech|potatopro|thestar|nst|theedgemalaysia|theedgemarkets|bernama)\.[a-z.]{2,8}$/;
+/** Lists, shops, news, public offices: they speak about companies, they are none. */
+export const isDirectory = (site: string) => DIRECTORIES.test(site) || /directory|yellowpage|(^|\.)gov\.my$|(^|\.)edu(\.my)?$/.test(site);
+
 /** A name on the public internet: no addresses in numbers, no local names. */
 export function isPublicHost(h: string): boolean {
   if (h.length > 253 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(h)) return false;   // needs a dot and a real ending: 10.0.0.1, [::1] and localhost fail
@@ -53,7 +57,7 @@ export function scrub(text: string): string {
     .replace(/\b1[38]00[-\s.]?\d{2}[-\s.]?\d{4}\b/g, "[phone removed]");
 }
 
-const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "–", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", copy: "©", reg: "®", trade: "™", hellip: "…", bull: "•", middot: "·" };
+const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "–", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", copy: "©", reg: "®", trade: "™", hellip: "…", bull: "•", middot: "·", raquo: "»", laquo: "«" };
 const decode = (s: string) => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
   if (e[0] !== "#") return ENTITY[e.toLowerCase()] ?? m;
   const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
