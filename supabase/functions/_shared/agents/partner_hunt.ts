@@ -13,7 +13,7 @@
 import { LlmError } from "../llm/router.ts";
 import { M, type ModelRef } from "../llm/config.ts";
 import type { Schema } from "../llm/validate.ts";
-import { type PageText, siteOf, type WebHit, type WebSearchResult } from "../web/page.ts";
+import { isDirectory, type PageText, siteOf, type WebHit, type WebSearchResult } from "../web/page.ts";
 import { brief as readBrief, challenge as readChallenge, clamp, clip, fitSchema, fitScore, hideCompany, log, SCORING } from "./bridge.ts";
 import { type AgentContext, type AgentDef, MAX_ATTEMPTS } from "./framework.ts";
 
@@ -58,9 +58,6 @@ const answerSchema = obj("companies", ["id", "quote"], { id: str, claim: str, qu
 const SKEPTIC: ModelRef[] = [M.groqQwen, M.cfBig, M.groqBig];
 
 // ---------------------------------------------------------------- rules in code
-
-const DIRECTORIES = /(^|\.)(linkedin|facebook|instagram|youtube|tiktok|twitter|x|wikipedia|google|bing|alibaba|aliexpress|made-in-china|globalsources|indiamart|tradeindia|exporthub|ec21|kompass|dnb|zoominfo|crunchbase|bloomberg|reuters|marketscreener|yellowpages|businesslist|newpages|exabytes|jobstreet|hiredly|indeed|glassdoor|ricebowl|maukerja|shopee|lazada|carousell|mudah|lelong|amazon|ebay|medium|blogspot|slideshare|scribd|issuu|interzoo|thomasnet|europages|sourceready|cphi-online|packaging-labelling|pharmaceutical-tech|potatopro|thestar|nst|theedgemalaysia|theedgemarkets|bernama)\.[a-z.]{2,8}$/;
-export const isDirectory = (site: string) => DIRECTORIES.test(site) || /(^|\.)gov\.my$|(^|\.)edu(\.my)?$/.test(site);
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** The name without "Sdn Bhd", brackets and the like, to see that two names are one company. */

@@ -1,7 +1,7 @@
 // The web module of the partner hunt: which addresses may be opened, what is left of a page, which search results count.
 import { assert, assertEquals, assertMatch, assertRejects } from "jsr:@std/assert@1";
 import { htmlToText, isPublicIp, readPage, scrub, siteOf, ticketFor, ticketOk } from "../_shared/web/page.ts";
-import { pagesOf, parseCompanies, SEARCH_CHAIN, searchWeb } from "../_shared/web/search.ts";
+import { nameFrom, pagesOf, parseCompanies, SEARCH_CHAIN, searchWeb } from "../_shared/web/search.ts";
 import { MemoryStore } from "../_shared/llm/store.ts";
 
 const page = (html: string, init: ResponseInit = {}) => new Response(html, { headers: { "content-type": "text/html; charset=utf-8" }, ...init });
@@ -57,6 +57,7 @@ const GROQ = { usage: { prompt_tokens: 900, completion_tokens: 80 }, choices: [{
 Deno.test("search: Groq first, then ILMU; results from the tool, not from the model; cached for two weeks", async () => {
   assertEquals(parseCompanies(GROQ.choices[0].message.content), [{ name: "Silverpack Sdn Bhd", website: "https://silverpak.net", state: "Pahang", what: "barrier film" }]);
   assertEquals(parseCompanies("I found nothing."), []);
+  assertEquals(parseCompanies('Here: {"companies":[{"name":"A Sdn Bhd","website":"https://a.com.my","what":"film"},{"name":"B').map((c) => c.name), ["A Sdn Bhd"]);   // cut off
   assertEquals(pagesOf("groq", GROQ).map((p) => [p.title, p.url, !!p.text]), [["About - SILVERPACK", "https://silverpak.net/about/", true], ["Biszon", "https://biszon.com/", false]]);
   assertEquals(pagesOf("ilmu", { choices: [{ message: { ilmu_server_tool: [{ results: [{ title: "Hexachase", url: "https://hexachase.com/f.php" }] }] } }] }).length, 1);
 
@@ -81,6 +82,13 @@ Deno.test("search: Groq first, then ILMU; results from the tool, not from the mo
   assertEquals([b.provider, b.companies[0].name], ["ilmu", "Hexachase Flexipack Sdn Bhd"]);
   assertEquals(store.calls.map((c) => [c.provider, c.agent, !!c.error]), [["groq", "scout", false], ["groq", "scout", true], ["ilmu", "scout", false]]);
   await assertRejects(() => searchWeb({ query: "anything else" }, { ...deps, env: () => undefined }), Error, "busy");
+  // a model that searched and then named nobody: the sites count, without directories and foreign ones
+  const silent = await searchWeb({ query: "moisture barrier film" }, { ...deps, store: new MemoryStore(), chain: [SEARCH_CHAIN[1]], fetch: (() => Promise.resolve(Response.json({ choices: [{ message: { content: "Here are some companies.", ilmu_server_tool: [{ results: [
+    { title: "Barrier Film - Scientex Berhad", url: "https://scientex.com.my/product/barrier-film/" }, { title: "Metallised Film - Scientex Berhad", url: "https://scientex.com.my/product/metallised-film/" },
+    { title: "All Members - Lension (M) Sdn Bhd", url: "https://www.mpmadirectory.org.my/members/lension" }, { title: "Barrier films", url: "https://films.example.de/" }, { title: "Avinya - Tomypak", url: "https://tomypak.com.my/avinya/" }] }] } }] }))) as unknown as typeof fetch });
+  assertEquals(silent.companies.map((c) => [c.name, c.website]), [["Scientex Berhad", "https://scientex.com.my/"], ["Tomypak", "https://tomypak.com.my/"]]);
+  assertEquals(nameFrom("Moisture Barrier Bags | Prevent Moisture Damage", "humipak.com.my"), "Humipak");
+  assertEquals(nameFrom("Home", "gt-maxplastic.com.my"), "Gt Maxplastic");
   // the chat agents keep a part of the daily quota
   store.calls = Array.from({ length: SEARCH_CHAIN[0].rpd }, () => ({ job_class: "x", provider: "groq", model: SEARCH_CHAIN[0].model, ms: 1, cached: false, fallback: false, attempt: 1, status: 200, created_at: new Date().toISOString() }));
   groqDown = false; seen.length = 0;
