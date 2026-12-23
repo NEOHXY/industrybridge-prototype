@@ -75,7 +75,7 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];
       };
-      if (!k.length) return { link, text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. Open it to students as a hackathon, or add detail to the work item and send it again: ${link}` };
+      if (!k.length) return { link, label: "", text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. Open it to students as a hackathon, or add detail to the work item and send it again: ${link}` };
       const best = Math.max(...k.map((x) => x.score ?? 0));
       return { link, text: ["IndustryBridge expert shortlist", ...list("expert", "University experts"), ...list("partner", "Solution companies"), "",
         best < WEAK && `Nobody fits well: the best match is ${best} out of 100. You can open the problem to students as a hackathon instead.`,

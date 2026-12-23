@@ -115,6 +115,9 @@ Deno.test("nobody fits well: the comment says so and offers the student hackatho
   assertMatch(await said([k]), /the best match is 48 out of 100\. You can open the problem to students as a hackathon instead\.\nNobody has been contacted\. Choose here: https:/);
   assert(!/hackathon/.test(await said([{ ...k, score: 60 }])));
   assertMatch(await said([]), /Open it to students as a hackathon, or add detail/);
+  const none = worker({}, TARGET);
+  await none.run({ event: "shortlisted", challenge_id: CH });
+  assertEquals(none.posts[0].body.label, "", "nobody matched: no ib-matched label");
 });
 
 Deno.test("the hackathon: published, read by the AI jury, decided by the client", async () => {
