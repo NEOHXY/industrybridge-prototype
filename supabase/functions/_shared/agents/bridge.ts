@@ -228,8 +228,8 @@ export const matchmaker: AgentDef = {
     const short = [...pool.filter((p) => p.type === "expert").sort((a, b) => b.pre - a.pre).slice(0, 10),
                    ...pool.filter((p) => p.type === "partner").sort((a, b) => b.pre - a.pre).slice(0, 5)];
     if (!short.length) {
-      await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: "briefed" });
-      await log(ctx, c.id, "Matchmaker", "No matching experts or partners found; back to Briefed");
+      await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: "shortlisted" });
+      await log(ctx, c.id, "Matchmaker", "Shortlist: no matching experts or partners found");
       return { found: 0 };
     }
 
@@ -268,7 +268,8 @@ export const matchmaker: AgentDef = {
     }
     if (rows.length) await ctx.db.insert("candidates", rows);
     const nE = rows.filter((x) => x.solver_type === "expert").length, nP = rows.length - nE;
-    await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: rows.length || kept ? "shortlisted" : "briefed" });
+    // An empty shortlist is an answer too. Back to "briefed" would start the search again and again for a problem from Jira.
+    await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: "shortlisted" });
     const nVec = experts.filter((e) => e.method === "vector").length;
     await log(ctx, c.id, "Matchmaker", `Shortlist: ${nE} experts, ${nP} partners (searched ${nVec} by meaning, ${experts.length - nVec} by keywords)`);
     return { experts: nE, partners: nP, kept, method: vec ? "vector" : "keyword" };

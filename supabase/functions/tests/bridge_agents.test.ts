@@ -73,6 +73,7 @@ function world() {
     challenge_briefs: [], candidates: [], invitations: [], logs: [], mails: [], proposals: [],
     engagements: [{ id: "g1", milestones: [], start_date: "2027-02-01" }],
   };
+  let match = { topic: 0, pool: undefined as unknown[] | undefined };
   const experts = [
     { id: E1, name: "Dr Aina", title: "Dr", university: "UTeM", faculty: "FKEKK", fields: ["machine vision"], h_index: 14, open_to_industry: true, similarity: 0.82, keyword_hits: 3 },
     { id: E2, name: "Prof Lim", title: "Prof", university: "USM", faculty: "EE", fields: ["PCB inspection"], h_index: 20, open_to_industry: false, similarity: 0.78, keyword_hits: 2 },
@@ -125,8 +126,8 @@ function world() {
       }
     },
     async rpc(fn: string, args: any) {
-      if (fn === "mcp_search_experts") { calls.push(args); return args.p_vec || args.p_vec_bge ? [] : experts; }
-      if (fn === "mcp_search_partners") return [{ id: P1, company: "VisionTech Sdn Bhd", state: "Penang", verified: true, services: "machine vision", hits: 2, projects: [{ title: "AOI retrofit", year: 2025 }] }];
+      if (fn === "mcp_search_experts") { calls.push(args); return args.p_vec || args.p_vec_bge ? [] : match.pool ?? experts; }
+      if (fn === "mcp_search_partners") return match.pool ?? [{ id: P1, company: "VisionTech Sdn Bhd", state: "Penang", verified: true, services: "machine vision", hits: 2, projects: [{ title: "AOI retrofit", year: 2025 }] }];
       if (fn === "challenge_clear_shortlist") return 0;
       if (fn === "bridge_log") { t.logs.push(`${args.p_agent}: ${args.p_note}`); if (failLog) throw new Error("Unexpected end of JSON input"); return null; }
       return null;
@@ -143,7 +144,7 @@ function world() {
     if (/Scoper and Router/.test(sys)) out = { brief_summary: "Kenanga Circuit Works wants AI to re-check AOI solder joint images on-premise.", domain: "electronics manufacturing",
       keywords: ["solder joint", "AOI", "machine vision", "PCB"], skills: ["computer vision"], deliverables: ["model", "report"], readiness: "pilot",
       track_research: 82, track_partner: 76, track_open: 30, why_research: "Needs new models.", market_low: 50000, market_high: 75000 };
-    else if (/the Matchmaker/.test(sys)) out = { solvers: [
+    else if (/the Matchmaker/.test(sys)) out = match.topic ? { solvers: ["S1", "S2", "S3"].map((id) => ({ id, fit_topic: match.topic, fit_industry: 30, fit_recent: 20, fit_impact: 20, fit_capacity: 20, evidence: "Another field." })) } : { solvers: [
       { id: "S1", fit_topic: 92, fit_industry: 80, fit_recent: 90, fit_impact: 70, fit_capacity: 85, evidence: "Publishes on AOI." },
       { id: "S2", fit_topic: 80, fit_industry: 85, fit_recent: 90, fit_impact: 80, fit_capacity: 90, evidence: "PCB inspection." },
       { id: "S3", fit_topic: 75, fit_industry: 85, fit_recent: 60, fit_impact: 60, fit_capacity: 90, evidence: "Did an AOI retrofit." }] };
@@ -156,7 +157,7 @@ function world() {
   const llm = createLlm({ store: new MemoryStore(), env: (k) => KEYS[k], fetch: f });
   const mails: Email[] = [];
   const mail = async (e: Email) => { mails.push(e); return { sent: true, to: e.to }; };
-  return { ch, t, db, llm, mail, mails, seen, calls };
+  return { ch, t, db, llm, mail, mails, seen, calls, fits: (m: { topic: number; pool?: readonly unknown[] }) => { match = { topic: m.topic, pool: m.pool as unknown[] | undefined }; } };
 }
 
 async function step(w: ReturnType<typeof world>, kind: string, payload: Record<string, unknown> = { challenge_id: CH }) {
@@ -219,6 +220,17 @@ Deno.test("Bridge Match chain: Draft -> Briefed -> Shortlisted with evidence -> 
   assertEquals(ms.map((m: any) => m.week), [1, 6, 10, 12]);
   assertEquals(ms.reduce((s: number, m: any) => s + m.payment_pct, 0), 100);
   assertEquals(w.t.engagements[0].end_date, "2027-04-26");
+});
+
+Deno.test("a search that finds nobody ends with an empty shortlist, so a problem from Jira is not searched again and again", async () => {
+  for (const [why, pool, topic] of [["nobody fits", undefined, 10], ["nobody to ask", [], 10]] as const) {
+    const w = world();
+    await step(w, "challenge.brief");
+    w.ch.status = "scouting";
+    w.fits({ topic, pool });
+    await step(w, "challenge.scout");
+    assertEquals([why, w.ch.status, w.t.candidates.length], [why, "shortlisted", 0]);
+  }
 });
 
 Deno.test("agents skip a challenge that is not in their step (no double work)", async () => {
