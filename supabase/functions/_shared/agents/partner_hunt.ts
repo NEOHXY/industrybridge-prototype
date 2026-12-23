@@ -76,6 +76,16 @@ export function quoteOnPage(quote: string, text: string): boolean {
   return parts.length > 0 && parts.join(" ").split(" ").length >= 4 && parts.every((p) => page.includes(` ${p} `));
 }
 
+/**
+ * The quote is the proof and the claim is the model's own sentence, so a customer or a number in the claim must be on the
+ * page too. When one is not, the company's own words take the place of the claim.
+ */
+export function claimFrom(claim: unknown, quote: string, text: string): string {
+  const page = ` ${norm(text)} `, said = clip(claim, 200);
+  const names = said.split(/\s+/).filter((w, i) => /\d/.test(w) || (i > 0 && /^[^\p{L}]*\p{Lu}/u.test(w))).flatMap((w) => norm(w.replace(/['’]s\b/, "")).split(" ")).filter(Boolean);
+  return said && names.every((w) => page.includes(` ${w} `) || page.includes(` ${w.replace(/s$/, "")} `)) ? said : clip(quote, 200);
+}
+
 const STATES = ["Johor", "Kedah", "Kelantan", "Melaka", "Malacca", "Negeri Sembilan", "Pahang", "Perak", "Perlis", "Penang", "Pulau Pinang", "Sabah", "Sarawak", "Selangor", "Terengganu", "Kuala Lumpur", "Putrajaya", "Labuan"];
 export const isMalaysian = (text: string, site: string) => /\.my$/.test(site) || /\b(sdn\.?\s*bhd|berhad|malaysian?)\b/i.test(text) || STATES.some((s) => new RegExp(`\\b${s}\\b`, "i").test(text));
 const stateOf = (s: string) => { const hit = STATES.find((x) => new RegExp(`\\b${x}\\b`, "i").test(s)); return hit === "Malacca" ? "Melaka" : hit === "Pulau Pinang" ? "Penang" : hit ?? ""; };
@@ -258,7 +268,7 @@ const phases: Record<Exclude<Phase, "done">, (c: Crew) => Promise<Phase>> = {
         // deno-lint-ignore no-explicit-any
         x.facts = (r.facts ?? []).filter((f: any) => f && f.claim && quoteOnPage(f.quote, x.text ?? "")).slice(0, 5)
           // deno-lint-ignore no-explicit-any
-          .map((f: any) => ({ kind: /service|project|client|certificate|place/.exec(String(f.kind).toLowerCase())?.[0] ?? "service", claim: clip(f.claim, 200), quote: clip(f.quote, 300), url: x.url! }));
+          .map((f: any) => ({ kind: /service|project|client|certificate|place/.exec(String(f.kind).toLowerCase())?.[0] ?? "service", claim: claimFrom(f.claim, f.quote, x.text ?? ""), quote: clip(f.quote, 300), url: x.url! }));
         const lost = (r.facts ?? []).length - x.facts.length;
         if (isIn(x.text, String(r.legal_name ?? ""))) x.name = tidy(r.legal_name) || x.name;
         x.state = isIn(x.text, String(r.state ?? "")) && stateOf(String(r.state)) || stateOf(x.text ?? "") || x.state;
@@ -308,7 +318,7 @@ const phases: Record<Exclude<Phase, "done">, (c: Crew) => Promise<Phase>> = {
       // deno-lint-ignore no-explicit-any
       const r = (j.companies ?? []).find((y: any) => String(y.id).trim() === x.id);
       if (!r?.quote || !quoteOnPage(r.quote, x.text!) || x.facts.some((f) => norm(f.quote) === norm(r.quote))) continue;   // the same proof twice is no answer
-      won++; x.answer = clip(r.claim, 200) || clip(r.quote, 200); x.facts.push({ kind: "answer", claim: x.answer, quote: clip(r.quote, 300), url: x.url! });
+      won++; x.answer = claimFrom(r.claim, r.quote, x.text!); x.facts.push({ kind: "answer", claim: x.answer, quote: clip(r.quote, 300), url: x.url! });
       if (x.severity === "fatal") { x.severity = "serious"; x.saved = true; }
     }
     await say(c, "Verifier", won ? `Answered ${plural(won, "objection")} with another quote; ${list.length - won} stand` : `Found no proof against ${list.length === 1 ? "the objection" : "the objections"}: they stand`);

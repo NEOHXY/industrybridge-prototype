@@ -5,7 +5,7 @@ import { createLlm } from "../_shared/llm/router.ts";
 import { MemoryStore } from "../_shared/llm/store.ts";
 import { MemoryJobsStore, runWorker } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
-import { type Board, coreName, HUNT, huntScore, isMalaysian, publicQuery, quoteOnPage, relevant } from "../_shared/agents/partner_hunt.ts";
+import { type Board, claimFrom, coreName, HUNT, huntScore, isMalaysian, publicQuery, quoteOnPage, relevant } from "../_shared/agents/partner_hunt.ts";
 import type { Db } from "../_shared/db.ts";
 import { isDirectory, type Web, WebError } from "../_shared/web/page.ts";
 
@@ -24,6 +24,16 @@ Deno.test("search words say nothing about the client", () => {
   assertEquals(q("After three weeks the chips turn soft and stale"), null, "a sentence from the problem");
   assertEquals(q("film"), null);
   assertEquals(q("one two three four five six seven eight nine ten eleven twelve")!.split(" ").length, 10);
+});
+
+Deno.test("a customer or a number that is not on the page is not claimed", () => {
+  const text = "Ace Floors Sdn Bhd\nWe repair floors for companies such as Jabil, Celestica and Texas Instruments.\nISO 9001 certified since 2012.", quote = "We repair floors for companies such as Jabil, Celestica";
+  const claim = (s: string) => claimFrom(s, quote, text);
+  assertEquals(claim("It repairs floors for Jabil and Celestica."), "It repairs floors for Jabil and Celestica.");
+  assertEquals(claim("Certified to ISO 9001; Texas Instruments' supplier."), "Certified to ISO 9001; Texas Instruments' supplier.");
+  assertEquals(claim("It repairs floors for Jabil and Intel."), quote, "Intel is nowhere on the page");
+  assertEquals(claim("It has done 300 floors."), quote, "nor is 300");
+  assertEquals(claim(""), quote);
 });
 
 Deno.test("a quote must be on the page, word for word", () => {
