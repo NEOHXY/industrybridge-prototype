@@ -49,6 +49,10 @@ on:
         description: "CH001: three demo experts' personal agents negotiate with the procurement agent (floors hold; nobody accepts) (#26)"
         type: boolean
         default: false
+      demo_hunt:
+        description: "The partner hunt crew looks on the web for a demo problem; prints what it found and removes it again (PLAN.md 8.9)"
+        type: boolean
+        default: false
       demo_program:
         description: "One sentence -> full program plan with program_designer; prints the plan (#16)"
         default: ""
@@ -372,6 +376,21 @@ jobs:
           /tmp/sql.sh "select status from public.challenges where id = '$CH'" | jq -c '.[0]'
           /tmp/sql.sh "select status, left(coalesce(note,''),300) as note, output from public.agent_runs where agent = 'procurement' order by started_at desc limit 1" | jq -c '.[]'
           echo "public card:"; /tmp/sql.sh "select public.public_agent('demo-dx01') as card" | jq -c '.[0].card'
+
+      - name: Demo partner hunt (a demo problem, through the cron worker, started as its owner would)
+        if: ${{ inputs.demo_hunt }}
+        run: |
+          read -r CH ME < <(/tmp/sql.sh "select c.id, c.owner_id, c.code, c.status from public.challenges c where c.is_demo and c.owner_id is not null and c.status in ('shortlisted', 'invited', 'receiving') and exists (select 1 from public.challenge_briefs b where b.challenge_id = c.id) order by c.code limit 1" | tee /dev/stderr | jq -r '.[0] | "\(.id // "") \(.owner_id // "")"')
+          [ -n "$ME" ] || { echo "no demo problem with a shortlist"; exit 1; }
+          H=$(/tmp/sql.sh "select set_config('request.jwt.claims', '{\"sub\":\"$ME\",\"role\":\"authenticated\"}', true); select public.hunt_partners('$CH') as id" | jq -r '.[0].id // empty')
+          [ -n "$H" ] || { echo "hunt_partners did not start"; exit 1; }
+          for i in $(seq 1 40); do sleep 15
+            r=$(/tmp/sql.sh "select status, round, board ->> 'phase' as phase, left(coalesce(note, summary, ''), 200) as says from public.partner_hunts where id = '$H'" | jq -c '.[0]')
+            echo "$(date -u +%H:%M:%S) $r"; case "$r" in *'"done"'*|*'"failed"'*) break;; esac; done
+          /tmp/sql.sh "select agent, status, left(coalesce(note, ''), 260) as note from public.agent_runs where challenge_id = '$CH' and started_at > (select created_at from public.partner_hunts where id = '$H') order by started_at" | jq -c '.[]'
+          /tmp/sql.sh "select company, site, score, verdict, jsonb_array_length(facts) as quotes, left(coalesce(reason, objection), 160) as against from public.hunt_finds where hunt_id = '$H' order by score desc nulls last" | jq -c '.[]'
+          /tmp/sql.sh "delete from public.partner_hunts where id = '$H'" > /dev/null   # the demo problem stays as it was
+          case "$r" in *'"done"'*) ;; *) exit 1;; esac
 
       - name: Demo one sentence -> program (#16)
         if: ${{ inputs.demo_program != '' }}
