@@ -88,8 +88,8 @@ check('C01 and O01 are clients, M01 a mentor, none of them a student',
                where p.email in ('c01@demo.industrybridge.test','o01@demo.industrybridge.test','m01@demo.industrybridge.test') and r.role = 'student'`)) === 0);
 
 // Act 5: experts and partners to match
-check('97 experts (94 real from OpenAlex + 3 demo) with their papers',
-  (await n(`select count(*) n from experts`)) === 97 && (await n(`select count(*) n from publications`)) === 364);
+check('102 experts (94 real from OpenAlex + 8 demo) with their papers',
+  (await n(`select count(*) n from experts`)) === 102 && (await n(`select count(*) n from publications`)) === 374);
 check('24 partners (22 real + 2 demo)', (await n(`select count(*) n from partners`)) === 24);
 check('no real researcher or company has an email address or an owner',
   (await n(`select count(*) n from expert_contacts c join experts e on e.id = c.expert_id where e.source = 'OpenAlex'`)) === 0

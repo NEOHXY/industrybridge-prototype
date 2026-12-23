@@ -306,13 +306,23 @@ insert into public.experts (id, code, name, title, university, faculty, departme
   ('0529575f-a96a-5cbd-ab3b-d43f8225ffa0', 'EX094', 'Wan Sharuzi Wan Harun', null, 'Universiti Malaysia Pahang Al-Sultan Abdullah', null, null, array['Additive Manufacturing Materials and Processes', 'Additive Manufacturing and 3D Printing Technologies', 'Nanofluid Flow and Heat Transfer', 'Cellular and Composite Structures', 'Heat Transfer and Optimization']::text[], 'https://openalex.org/A5044855237', 'A5044855237', 36, 7148, 167, null, null, null, false, false, 'OpenAlex', '2026-12-23', true),
   ('029324a9-9024-5903-8c24-84a32eab270c', 'DX01', 'Dr. Lim Shu Fen (demo expert)', 'Senior Lecturer (fictional)', 'Demo Research Lab (fictional)', null, null, array['Industrial Vision Systems and Defect Detection', 'Semi-supervised learning', 'Edge AI']::text[], null, null, 14, 820, 46, 9, 3, null, true, false, 'demo', null, true),
   ('cf6ffc51-9a1c-545b-ac55-c61bf7b8858b', 'DX02', 'Assoc. Prof. Ravi Chandran (demo expert)', 'Associate Professor (fictional)', 'Demo Research Lab (fictional)', null, null, array['Electronic Packaging and Soldering Technologies', 'Reliability']::text[], null, null, 21, 1650, 98, 15, 6, null, true, false, 'demo', null, true),
-  ('0b33386c-6cc9-5d51-9000-3ffbd25d4ac9', 'DX03', 'Dr. Amirul Hakim (demo expert, opted out)', 'Lecturer (fictional)', 'Demo Research Lab (fictional)', null, null, array['Computer vision', 'Deep learning']::text[], null, null, 9, 310, 22, 4, 1, null, false, false, 'demo', null, true)
+  ('0b33386c-6cc9-5d51-9000-3ffbd25d4ac9', 'DX03', 'Dr. Amirul Hakim (demo expert, opted out)', 'Lecturer (fictional)', 'Demo Research Lab (fictional)', null, null, array['Computer vision', 'Deep learning']::text[], null, null, 9, 310, 22, 4, 1, null, false, false, 'demo', null, true),
+  ('7476ae41-e369-5419-83c1-2ff435743805', 'DX04', 'Dr. Tan Mei Xin (demo expert)', 'Senior Lecturer (fictional)', 'Demo Research Lab (fictional)', null, null, array['Food packaging and shelf life', 'Snack frying and drying', 'Cold chain temperature control']::text[], null, null, 16, 940, 52, 8, 4, null, true, false, 'demo', null, true),
+  ('41689d41-1f22-5abe-bb12-290f196c7ea7', 'DX05', 'Dr. Nurul Izzah Rahim (demo expert)', 'Senior Lecturer (fictional)', 'Demo Research Lab (fictional)', null, null, array['Industrial wastewater treatment', 'Palm oil mill effluent', 'Chemical process control']::text[], null, null, 18, 1120, 61, 10, 5, null, true, false, 'demo', null, true),
+  ('12cb6179-12b2-55fc-a8b2-9434d31d38ab', 'DX06', 'Ir. Dr. Kavitha Subramaniam (demo expert)', 'Associate Professor (fictional)', 'Demo Research Lab (fictional)', null, null, array['Factory energy saving', 'Machine condition monitoring', 'Compressed air and boilers']::text[], null, null, 20, 1380, 74, 12, 6, null, true, false, 'demo', null, true),
+  ('e42584c7-b1a2-53d0-9fd4-2ada914cc544', 'DX07', 'Dr. Wong Jia Hao (demo expert)', 'Lecturer (fictional)', 'Demo Research Lab (fictional)', null, null, array['Injection moulding', 'Rubber and nitrile gloves', 'Polymer processing']::text[], null, null, 12, 560, 34, 6, 3, null, true, false, 'demo', null, true),
+  ('ab255a0c-809a-56a4-aa97-d967030897ec', 'DX08', 'Dr. Farid Iskandar (demo expert)', 'Senior Lecturer (fictional)', 'Demo Research Lab (fictional)', null, null, array['Corrosion and coatings', 'Welding and machining', 'Tool wear']::text[], null, null, 15, 870, 49, 7, 4, null, true, false, 'demo', null, true)
 on conflict (id) do update set code = excluded.code, name = excluded.name, title = excluded.title, university = excluded.university, faculty = excluded.faculty, department = excluded.department, fields = excluded.fields, profile_url = excluded.profile_url, openalex_id = excluded.openalex_id, h_index = excluded.h_index, citations = excluded.citations, works_count = excluded.works_count, students_supervised = excluded.students_supervised, industry_grants = excluded.industry_grants, claimed_by = excluded.claimed_by, open_to_industry = excluded.open_to_industry, hidden = excluded.hidden, source = excluded.source, last_crawled = excluded.last_crawled, is_demo = excluded.is_demo;
 
 insert into public.expert_contacts (expert_id, email) values
   ('029324a9-9024-5903-8c24-84a32eab270c', 'dx01@demo.industrybridge.test'),
   ('cf6ffc51-9a1c-545b-ac55-c61bf7b8858b', 'dx02@demo.industrybridge.test'),
-  ('0b33386c-6cc9-5d51-9000-3ffbd25d4ac9', 'dx03@demo.industrybridge.test')
+  ('0b33386c-6cc9-5d51-9000-3ffbd25d4ac9', 'dx03@demo.industrybridge.test'),
+  ('7476ae41-e369-5419-83c1-2ff435743805', 'dx04@demo.industrybridge.test'),
+  ('41689d41-1f22-5abe-bb12-290f196c7ea7', 'dx05@demo.industrybridge.test'),
+  ('12cb6179-12b2-55fc-a8b2-9434d31d38ab', 'dx06@demo.industrybridge.test'),
+  ('e42584c7-b1a2-53d0-9fd4-2ada914cc544', 'dx07@demo.industrybridge.test'),
+  ('ab255a0c-809a-56a4-aa97-d967030897ec', 'dx08@demo.industrybridge.test')
 on conflict (expert_id) do update set email = excluded.email;
 
 insert into public.publications (id, expert_id, title, year, venue, citations, doi, is_demo) values
@@ -679,7 +689,17 @@ insert into public.publications (id, expert_id, title, year, venue, citations, d
   ('a91d9e11-c5b3-5b33-b830-09e1c3e927f0', '0529575f-a96a-5cbd-ab3b-d43f8225ffa0', 'Fused Deposition Modelling of Polymer Composite: A Progress', 2022, 'Polymers', 91, 'https://doi.org/10.3390/polym15010028', true),
   ('721d6f1d-0355-5bf6-a49e-1bf02bf92652', '0529575f-a96a-5cbd-ab3b-d43f8225ffa0', 'Future of additive manufacturing: Sustainable and high-performance materials for FDM applications', 2026, 'International Journal of Lightweight Materials and Manufacture', 0, 'https://doi.org/10.1016/j.ijlmm.2026.10.005', true),
   ('541296c6-5264-5f9a-bfcf-87a108482d54', '029324a9-9024-5903-8c24-84a32eab270c', 'Demo paper: Few-label anomaly detection for AOI images', 2025, 'Demo Journal (fictional)', 12, null, true),
-  ('1fd6992e-e758-56f1-9c33-5e81e0a8f5ee', 'cf6ffc51-9a1c-545b-ac55-c61bf7b8858b', 'Demo paper: Bridging failures in fine-pitch QFP reflow', 2024, 'Demo Journal (fictional)', 30, null, true)
+  ('1fd6992e-e758-56f1-9c33-5e81e0a8f5ee', 'cf6ffc51-9a1c-545b-ac55-c61bf7b8858b', 'Demo paper: Bridging failures in fine-pitch QFP reflow', 2024, 'Demo Journal (fictional)', 30, null, true),
+  ('074584a1-d502-561a-a696-00cb23feb782', '7476ae41-e369-5419-83c1-2ff435743805', 'Demo paper: Keeping fried snack chips crisp with low-moisture packaging', 2025, 'Demo Journal (fictional)', 18, null, true),
+  ('6f98769b-161e-5b61-988e-46f9eefa9ebe', '7476ae41-e369-5419-83c1-2ff435743805', 'Demo paper: Shelf life of chilled seafood under cold chain breaks', 2024, 'Demo Journal (fictional)', 11, null, true),
+  ('4882e5df-dcd1-5418-bc40-fc6d189ef488', '41689d41-1f22-5abe-bb12-290f196c7ea7', 'Demo paper: Coagulant dosing control for factory effluent', 2025, 'Demo Journal (fictional)', 21, null, true),
+  ('5dbcd8fe-9dd2-50e1-878a-9f0db7acd5b3', '41689d41-1f22-5abe-bb12-290f196c7ea7', 'Demo paper: Early warning of process upsets in a chemical plant', 2024, 'Demo Journal (fictional)', 14, null, true),
+  ('f5057342-f819-5589-8e29-8bf58034c96d', '12cb6179-12b2-55fc-a8b2-9434d31d38ab', 'Demo paper: Finding compressed air leaks from motor energy data', 2025, 'Demo Journal (fictional)', 16, null, true),
+  ('b19a2eb9-ebad-5ecd-8c6e-40c5a0ff66ae', '12cb6179-12b2-55fc-a8b2-9434d31d38ab', 'Demo paper: Bearing fault warning with low-cost vibration sensors', 2024, 'Demo Journal (fictional)', 27, null, true),
+  ('0d720d08-bedb-5b33-87d9-1aa5b9ed088c', 'e42584c7-b1a2-53d0-9fd4-2ada914cc544', 'Demo paper: Cutting warpage in injection moulded parts with fewer trials', 2025, 'Demo Journal (fictional)', 9, null, true),
+  ('2f624dc7-2c63-5951-806d-64d8b3a34a7e', 'e42584c7-b1a2-53d0-9fd4-2ada914cc544', 'Demo paper: Pinholes in nitrile gloves and the dipping line', 2024, 'Demo Journal (fictional)', 13, null, true),
+  ('175de5f2-4422-5223-9e06-30dc4b2d32ce', 'ab255a0c-809a-56a4-aa97-d967030897ec', 'Demo paper: Coating choice for pipes in a humid factory', 2025, 'Demo Journal (fictional)', 10, null, true),
+  ('a139f274-3ccc-5beb-aa1d-40a9a3c49ddc', 'ab255a0c-809a-56a4-aa97-d967030897ec', 'Demo paper: Tool wear prediction for small machine shops', 2024, 'Demo Journal (fictional)', 19, null, true)
 on conflict (id) do update set expert_id = excluded.expert_id, title = excluded.title, year = excluded.year, venue = excluded.venue, citations = excluded.citations, doi = excluded.doi, is_demo = excluded.is_demo;
 
 insert into public.partners (id, code, company, website, state, size, services, clients, source, verified, claimed_by, hidden, last_crawled, is_demo) values
