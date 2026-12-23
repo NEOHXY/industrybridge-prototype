@@ -4,7 +4,7 @@ import { createLlm } from "../_shared/llm/router.ts";
 import { MemoryStore } from "../_shared/llm/store.ts";
 import { MemoryJobsStore, runWorker } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
-import { band, cleanMilestones, env, fitScore, guardian, hideCompany, marketRange, recommend, words } from "../_shared/agents/bridge.ts";
+import { band, cleanMilestones, env, fitScore, guardian, hideCompany, marketRange, recommend, standIn, words } from "../_shared/agents/bridge.ts";
 import { type Email, sendEmail } from "../_shared/email.ts";
 import type { Db } from "../_shared/db.ts";
 
@@ -98,7 +98,8 @@ function world() {
           });
         case "expert_contacts": return [{ expert_id: E1, email: "aina@uni.test" }, { expert_id: E2, email: "dx03@uni.test" }];
         case "profiles": return [];
-        case "optouts": return [{ email: "dx03@uni.test", scope: "all", topic: null }];
+        case "hunt_finds": return t.finds ?? [];
+        case "optouts": return [{ email: "dx03@uni.test", scope: "all", topic: null }, ...(t.out ?? [])];
         case "proposals":
           if (q.startsWith("id=eq.")) return t.proposals.filter((p) => q.includes(p.id));
           return t.proposals.map((p) => ({ ...p, candidates: { code: "CH001-E1", solver_type: "expert", experts: { name: "Dr Aina", university: "UTeM" } } }));
@@ -277,6 +278,57 @@ Deno.test("people and companies from public records are never written to, even w
     // the same set-up does send when there is an address, so the empty list above means something
     assertEquals((await sendEmail({ to: "someone@ib.example", subject: "s", html: "h", text: "t", kind: "invite" }, mailDb)).sent, true);
     assertEquals(brevo, ["someone@ib.example"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    Deno.env.get = realGet;
+  }
+});
+
+Deno.test("a company found on the web: the invitation can only reach our own inbox, and only while DEMO_MODE is on", async () => {
+  const site = "filmworks.com.my", inbox = "team@ib.example", vars: Record<string, string> = { BREVO_API_KEY: "k", BREVO_SENDER_EMAIL: "from@ib.example" };
+  assertEquals(standIn(" FilmWorks.com.my"), `${site}@not-joined.test`);
+  const [realGet, realFetch] = [Deno.env.get, globalThis.fetch], brevo: any[] = [], logged: any[] = [];
+  const mailDb = { from: () => ({ insert: async (r: any) => { logged.push(r); return {}; }, select: () => ({ eq: () => ({ is: () => ({ limit: async () => ({ data: [] }) }) }) }) }) } as any;
+  Deno.env.get = (k) => vars[k];
+  globalThis.fetch = (async (_url: string, init: RequestInit) => { brevo.push(JSON.parse(init.body as string)); return Response.json({ messageId: "m" }); }) as unknown as typeof fetch;
+  const invite = async (change: (w: ReturnType<typeof world>) => void = () => {}) => {
+    const w = world(), jobs = new MemoryJobsStore();
+    w.ch.status = "inviting"; brevo.length = 0; logged.length = 0;
+    w.t.candidates = [{ id: "k9", code: "CH001-W1", solver_type: "partner", expert_id: null, partner_id: P1, evidence: "Makes barrier film." }];
+    w.t.invitations = [{ id: "inv9", candidate_id: "k9", selected: true, sent_at: null }];
+    w.t.finds = [{ candidate_id: "k9", site, website: `https://${site}/`, ask_first: "How small an order do you take?", facts: [{ kind: "service", claim: "Makes film.", quote: "We make <high> barrier film", url: `https://${site}/film` }] }];
+    change(w); jobs.enqueue("challenge.invite", { challenge_id: CH });
+    const [r] = await runWorker({ jobs, llm: w.llm, agents: AGENTS, db: w.db, mail: (e) => sendEmail(e, mailDb) });
+    assertEquals(r.status, "done", JSON.stringify(r));
+    return { inv: w.t.invitations[0], status: w.ch.status, logs: w.t.logs };
+  };
+  try {
+    Object.assign(vars, { DEMO_MODE: "true", DEMO_INBOX: inbox });
+    let x = await invite();
+    assertEquals([x.status, x.inv.guardian_result, x.inv.email_to, !!x.inv.sent_at], ["invited", "ok", `${site}@not-joined.test`, true]);
+    assertEquals(brevo.map((b) => [b.to, b.cc ?? null]), [[[{ email: inbox }], null]], "one mail, to our own inbox, and to nobody else");
+    assert(brevo[0].subject.startsWith(`[DEMO for ${site}@not-joined.test]`), "the subject says who it would have been for");
+    assertMatch(brevo[0].textContent, /Why you: we read https:\/\/filmworks\.com\.my\/film .*You are not a member of IndustryBridge, and we keep no email address of yours\./);
+    assert(brevo[0].htmlContent.includes("We make &lt;high&gt; barrier film"), "a quote from a website stays text");
+    assert(!/Kenanga/i.test(brevo[0].subject + brevo[0].textContent), "the client is not named");
+    assertEquals([logged[0].demo_redirected, logged[0].to_email], [true, inbox]);
+
+    vars.DEMO_MODE = "false";
+    x = await invite();
+    assertEquals([brevo.length, x.status, x.inv.sent_at], [0, "shortlisted", null], "the redirect is off: nothing goes out");
+    assert(x.logs.some((l) => /Not sent to CH001-W1: fictional \.test address/.test(l)));
+
+    Object.assign(vars, { DEMO_MODE: "true", DEMO_INBOX: "" });
+    x = await invite();
+    assertEquals([brevo.length, x.status, x.inv.sent_at], [0, "shortlisted", null], "no inbox of our own: nothing goes out");
+
+    vars.DEMO_INBOX = inbox;
+    x = await invite((w) => { w.t.out = [{ email: `${site}@not-joined.test`, scope: "all", topic: null }]; });
+    assertEquals([brevo.length, x.inv.guardian_result, x.status], [0, "opted_out", "shortlisted"], "it said no once, for every later problem");
+    x = await invite((w) => { w.t.finds = []; });
+    assertEquals([brevo.length, x.inv.guardian_result], [0, "no_contact"], "a listed company that has not joined is still never invited");
+    x = await invite((w) => { w.t.finds = []; w.t.proposals = [{ id: "pr1" }]; });
+    assertEquals(x.status, "receiving", "bids that are in stay open when an invitation is held back");
   } finally {
     globalThis.fetch = realFetch;
     Deno.env.get = realGet;

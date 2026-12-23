@@ -96,3 +96,13 @@ database must accept the same answers. The rules of the schemes are tested in `s
 ```sh
 node funding_sql.test.mjs
 ```
+
+# Partner hunt tests (PLAN.md 8.9)
+
+Who may start a hunt, read it and invite from it, the daily limits, and that a company found on the web can have no address
+except its stand-in under `.test`.
+
+```sh
+node partner_hunt_sql.test.mjs
+node hunt_contact_sql.test.mjs
+```
