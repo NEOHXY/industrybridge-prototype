@@ -27,7 +27,7 @@ export function siteOf(url: string): string | null {
   return h.replace(/^www\./, "");
 }
 
-const DIRECTORIES = /(^|\.)(linkedin|facebook|instagram|youtube|tiktok|twitter|x|wikipedia|google|bing|alibaba|aliexpress|made-in-china|globalsources|indiamart|tradeindia|exporthub|ec21|kompass|dnb|zoominfo|crunchbase|bloomberg|reuters|marketscreener|yellowpages|businesslist|newpages|exabytes|jobstreet|hiredly|indeed|glassdoor|ricebowl|maukerja|shopee|lazada|carousell|mudah|lelong|amazon|ebay|medium|blogspot|slideshare|scribd|issuu|interzoo|thomasnet|europages|sourceready|cphi-online|packaging-labelling|pharmaceutical-tech|potatopro|thestar|nst|theedgemalaysia|theedgemarkets|bernama)\.[a-z.]{2,8}$/;
+const DIRECTORIES = /(^|\.)(linkedin|facebook|instagram|youtube|tiktok|twitter|x|wikipedia|google|bing|alibaba|aliexpress|made-in-china|globalsources|indiamart|tradeindia|exporthub|ec21|kompass|dnb|zoominfo|crunchbase|bloomberg|reuters|marketscreener|exa|yellowpages|businesslist|newpages|exabytes|jobstreet|hiredly|indeed|glassdoor|ricebowl|maukerja|shopee|lazada|carousell|mudah|lelong|amazon|ebay|medium|blogspot|slideshare|scribd|issuu|interzoo|thomasnet|europages|sourceready|cphi-online|packaging-labelling|pharmaceutical-tech|potatopro|thestar|nst|theedgemalaysia|theedgemarkets|bernama)\.[a-z.]{2,8}$/;
 /** Lists, shops, news, public offices: they speak about companies, they are none. */
 export const isDirectory = (site: string) => DIRECTORIES.test(site) || /directory|yellowpage|(^|\.)gov\.my$|(^|\.)edu(\.my)?$/.test(site);
 

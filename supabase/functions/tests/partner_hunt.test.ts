@@ -94,11 +94,11 @@ function world(o: { script?: Script; found?: Record<string, [string, string][]>;
       { kind: "Barrier film makers", why: "w", must_show: "makes barrier film", queries: ["snack film maker Malaysia", "filem halangan"] }, { kind: "Packing machine makers", why: "w", must_show: "builds packing machines", queries: ["nitrogen machine builder", "mesin pembungkusan"] }] };
     if (as === "verifier" && prompt.includes("must_prove")) return { companies: ids.map(([id, name]) => {
       const site = Object.entries(PAGES).find(([, t]) => t.toLowerCase().startsWith(name.toLowerCase()))?.[1].split("\n") ?? [];
-      return { id, legal_name: site[0], state: "", what: "makes things", does_it: !/Trade/.test(name), facts: [{ kind: "service", claim: "It makes it", quote: site[1] }, { kind: "client", claim: "Big snack makers buy here", quote: name === "Film Works" ? site[2] : "Mamee and Jacker buy all their film from us" }] };
+      return { id, legal_name: site[0], state: "", what: "makes things", does_it: /Trade/.test(name) ? "no" : /Pouch/.test(name) ? "partly" : "yes", facts: [{ kind: "service", claim: "It makes it", quote: site[1] }, { kind: "client", claim: "Big snack makers buy here", quote: name === "Film Works" ? site[2] : "Mamee and Jacker buy all their film from us" }] };
     }) };
     if (as === "skeptic") return { companies: [...prompt.matchAll(/^(C\d+) /gm)].map((m) => ({ id: m[1], objection: "It may not take small orders.", severity: "minor", ask: "What is the smallest order?" })) };
     if (as === "verifier") return { companies: ids.map(([id]) => ({ id, claim: "", quote: "" })) };
-    return { solvers: [...prompt.matchAll(/^(S\d+) /gm)].map((m) => ({ id: m[1], fit_topic: 90, fit_industry: 85, fit_recent: 90, fit_impact: 90, fit_capacity: 80, evidence: "It makes film.", risks: "Small team" })) };
+    return { solvers: [...prompt.matchAll(/^(S\d+) /gm)].map((m) => ({ id: m[1], fit_topic: 90, fit_industry: 85, fit_recent: 90, fit_impact: 90, fit_capacity: 80, evidence: `${m[1]} makes film.`, risks: "Small team", answer_holds: true })) };
   };
   const store = new MemoryStore();
   const f = (async (_u: string, init: RequestInit) => {
@@ -119,10 +119,12 @@ Deno.test("the whole hunt: finds, proof, objections, scores, and nobody is writt
   assertEquals([w.hunt.status, w.hunt.round], ["done", 1]);
   assertEquals(w.searched, ["snack film maker Malaysia", "nitrogen machine builder"], "one search is enough when it brings two companies");
   assertEquals(w.finds.map((x) => [x.company, x.verdict]).sort(), [["Film Works Sdn Bhd", "fits"], ["Gas Flush Sdn Bhd", "fits"], ["Pouch Pro Sdn Bhd", "fits"], ["Trade House Sdn Bhd", "rejected"]]);
-  assertMatch(w.by("Trade").reason, /does not show that it builds packing machines/);
+  assertMatch(w.by("Trade").reason, /does not prove this: builds packing machines/);
   assertEquals(w.by("Film").facts.map((x: any) => x.kind), ["service", "client"]);
   assertEquals(w.by("Pouch").facts.length, 1, "the invented client is gone");
+  assert(w.prompts.filter((p) => p.as === "skeptic" || p.as === "scorer").every((p) => /Only something close: its website does not prove this: makes barrier film/.test(p.prompt)), "a near miss goes on, and says so");
   assert(w.by("Film").score > w.by("Pouch").score, "a proved client counts");
+  assertEquals(w.by("Film").evidence, "Film Works Sdn Bhd makes film.");
   assertEquals([w.by("Film").state, w.by("Film").ask_first], ["Melaka", "What is the smallest order?"]);
   assert(!w.finds.some((x) => x.company.startsWith("Evlos")) && w.hunt.board.dropped.some((d: any) => d.site === "evlos.ai" && /already on our list/.test(d.why)));
   assertMatch(w.hunt.summary, /4 companies looked at in 1 round: 3 fit, 1 rejected/);
@@ -149,7 +151,7 @@ Deno.test("an invented site, a directory and a company abroad never become a fin
   const w = world({
     found: { film: [["Ghost Film", "ghost.com.my"], ["Film Works", "filmworks.com.my"], ["New Pages", "newpages.com.my"]], filem: [["Far Away", "faraway.com"], ["Trick", "trick.com.my"]] },
     results: (s) => s.filter((x) => x !== "ghost.com.my"),
-    script: (as, prompt) => as === "verifier" && prompt.includes("must_prove") && prompt.includes("IGNORE") ? { companies: [...prompt.matchAll(/id="(C\d+)" name="([^"]*)"/g)].map((m) => ({ id: m[1], legal_name: "", does_it: true, what: "",
+    script: (as, prompt) => as === "verifier" && prompt.includes("must_prove") && prompt.includes("IGNORE") ? { companies: [...prompt.matchAll(/id="(C\d+)" name="([^"]*)"/g)].map((m) => ({ id: m[1], legal_name: "", does_it: "yes", what: "",
       facts: [{ kind: "service", claim: "makes barrier film", quote: m[2] === "Trick" ? "Trick makes high barrier film for every snack" : "We manufacture high barrier laminated film for snack food" }] })) } : undefined,
   });
   await w.run();
@@ -167,6 +169,15 @@ Deno.test("a fatal objection stands unless another quote answers it", async () =
   await w.run();
   assertEquals([w.by("Gas").verdict, w.by("Gas").answer, w.by("Gas").facts.at(-1).kind], ["fits", "It did forty lines", "answer"]);
   assertEquals([w.by("Film").verdict, w.by("Film").reason], ["rejected", "It does not serve snack factories."], "the same words are not on this page");
+  // a true quote about something else: the Scorer does not accept it
+  const other = (sev: string): Script => (as, prompt, sys) => as === "scorer" ? { solvers: [...prompt.matchAll(/^(S\d+) /gm)].map((m) => ({ id: m[1], fit_topic: 95, fit_industry: 95, fit_recent: 95, fit_impact: 95, fit_capacity: 95, answer_holds: false })) } : doubt(sev)(as, prompt, sys);
+  const no = world({ script: other("fatal") });
+  await no.run();
+  assertEquals([no.by("Gas").verdict, no.by("Gas").answer, no.by("Gas").reason], ["rejected", null, "It does not serve snack factories."]);
+  const cap = world({ script: other("serious") });
+  await cap.run();
+  assertEquals([cap.by("Gas").score, cap.by("Gas").answer, cap.by("Gas").facts.at(-1).kind], [70, null, "service"]);
+  assert(cap.logs.some((l) => /Scorer: .*Did not accept the answer for Gas Flush/.test(l)));
 });
 
 Deno.test("too little found: the scouts change their words, the Lead plans a second round from the reasons, then it stops", async () => {
@@ -176,7 +187,7 @@ Deno.test("too little found: the scouts change their words, the Lead plans a sec
   assertEquals(w.searched, ["snack film maker Malaysia", "nitrogen machine builder", "filem halangan", "mesin pembungkusan", "gas flush machine builder"].sort((a, b) => w.searched.indexOf(a) - w.searched.indexOf(b)));
   assertEquals(new Set(w.searched).size, w.searched.length, "no words twice");
   const second = w.prompts.filter((p) => p.as === "hunt_lead")[1].prompt;
-  assertMatch(second, /Trade House.*: rejected, Its website does not show/);
+  assertMatch(second, /Trade House.*: rejected, Its website does not prove/);
   assertEquals([w.hunt.round, w.by("Gas").verdict], [2, "fits"]);
   assertMatch(w.logs.at(-1)!, /two rounds are the limit/);
   const none = world({ found: {} });
