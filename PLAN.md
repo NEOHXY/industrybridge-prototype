@@ -528,7 +528,7 @@ Added 24 Dec 2026. It builds **P1 Vendor Scout** (8.1, M13), which was planned a
 | Hunt Lead | the brief without the company's name, who was already considered and why they were weak | splits the problem into 2–3 *lanes* (kinds of company that could solve a part of it), writes the search words, reads the result and decides: stop, or a second round with new words | search, or see a web page |
 | Scouts, one per lane, at the same time | only their lane and its public search words | search the web, open pages, bring back names and websites; try the second set of words when the first brings too little | see the problem, or name a site the search did not return |
 | Page Reader (code) | the addresses the scouts brought | opens the company's own site, turns it into text, removes every email address and phone number | open an address that no search returned |
-| Verifier | the page text and the lane, **not** the problem | states facts, each with a word-for-word quote from the page | keep a fact whose quote is not on the page (checked by code) |
+| Verifier | the page text and the lane, **not** the problem | states facts, each with a word-for-word quote from the page | keep a fact whose quote is not on the page, or claim a customer or a number that is not there (both checked by code) |
 | Skeptic (another model) | the problem and the checked facts, not the page | says why each company would *not* solve it, and what to ask them first | drop a company alone: the Verifier may answer, but only with another quote |
 | Scorer | problem, facts, objections and answers | the same five scores as the Matchmaker, through the same code and caps; decides whether an answer really takes the objection away | score above the caps for what is not proven |
 

@@ -96,6 +96,15 @@ Deno.test("brief ready: the search starts, Jira gets the comment and the label, 
   assertEquals(w.posts.length, 1);
 });
 
+Deno.test("a company from the partner hunt: a letter was written, the comment never says that it was sent to them", async () => {
+  const far = { id: "k1", solver_name: "Lantai Satu", sent_at: "2026-12-24" }, near = { id: "k2", solver_name: "DP01", sent_at: "2026-12-24" };
+  const rows = { challenges: [{ bid_deadline: "2027-01-10" }], invitations: [{ candidate_id: "k1", email_to: "lantaisatu.my@not-joined.test" }, { candidate_id: "k2", email_to: "dp01@example.com" }] };
+  const only = worker({ ...rows, bridge_candidates: [far] }, TARGET); await only.run({ event: "invited", challenge_id: CH });
+  assertEquals(only.posts[0].body.text, "IndustryBridge invitations\nLetter written for Lantai Satu. This company has not joined IndustryBridge, and this is a demo: nothing was sent to it. Read the letter under My challenges.");
+  const both = worker({ ...rows, bridge_candidates: [far, near] }, TARGET); await both.run({ event: "invited", challenge_id: CH });
+  assertMatch(both.posts[0].body.text, /\nSent to DP01\.\nLetter written for Lantai Satu\.[\s\S]*due 10 Jan 2027/);
+});
+
 Deno.test("shortlist, invitations, plan and test comment", async () => {
   const w = worker({ bridge_candidates: [{ solver_type: "expert", solver_name: "DX01", org: "UTeM", score: 86, evidence: "AOI work", sent_at: "2026-12-24" }, { solver_type: "partner", solver_name: "DP01", org: "Penang", score: 81, evidence: "Lines", sent_at: null }],
     challenges: [{ bid_deadline: "2027-01-10" }], engagements: [{ solver_name: "DX01", milestones: [{ title: "Start", week: 1 }, { title: "Pilot", week: 8 }] }] }, TARGET);
