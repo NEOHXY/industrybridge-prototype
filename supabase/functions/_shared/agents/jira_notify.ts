@@ -8,6 +8,7 @@ export const io = { fetch: ((...a: Parameters<typeof fetch>) => fetch(...a)) as 
 
 const LABEL: Record<string, string> = { briefed: "ib-scoped", shortlisted: "ib-matched", selecting: "ib-comparing", engaged: "ib-selected" };
 const TRACK: Record<string, string> = { research: "university experts", partner: "solution companies", open: "a student hackathon" };
+const HELD: Record<string, string> = { opted_out: "opted out of invitations", too_soon: "was invited in the last week", no_contact: "has no contact address" };
 const MAX = 3000;
 
 /** Text written by others: one line, no links, nothing Jira would read as a smart value, a mention or an image. */
@@ -60,10 +61,14 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
         "", "Next: finding experts and companies. The shortlist comes here in a few minutes."].filter((x) => x === "" || x).join("\n") };
     }
     case "shortlisted": {
-      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&select=solver_type,solver_name,org,score,evidence,rank,invite_selected,sent_at&order=rank.asc`);
+      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&select=id,solver_type,solver_name,org,score,evidence,rank,invite_selected,sent_at&order=rank.asc`);
       // back from the invitations with nobody invited: say why instead of repeating the list
       const held = k.filter((x) => x.invite_selected && !x.sent_at);
-      if (held.length && !k.some((x) => x.sent_at)) return { link, text: `IndustryBridge invitations\nNo invitation went out. ${held.map((x) => plain(x.solver_name, 80)).join(", ")}: opted out, invited in the last week, or no contact address. Tick other names here: ${link}` };
+      if (held.length && !k.some((x) => x.sent_at)) {
+        const why = await db.select("invitations", `candidate_id=in.(${held.map((x) => x.id).join(",")})&select=candidate_id,guardian_result`);
+        const said = (id: string) => HELD[why.find((x) => x.candidate_id === id)?.guardian_result] ?? "the email could not be sent. Try again in a few minutes";
+        return { link, text: ["IndustryBridge invitations", "No invitation went out.", ...held.map((x) => `${plain(x.solver_name, 80)}: ${said(x.id)}.`), `Tick who to invite here: ${link}`].join("\n") };
+      }
       const list = (type: string, title: string) => {
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];

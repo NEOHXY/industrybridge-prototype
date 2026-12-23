@@ -110,9 +110,10 @@ Deno.test("shortlist, invitations, plan and test comment", async () => {
 });
 
 Deno.test("every ticked name was held back: Jira hears why, not the same list again", async () => {
-  const w = worker({ bridge_candidates: [{ solver_type: "expert", solver_name: "DX03", score: 80, invite_selected: true, sent_at: null }, { solver_type: "expert", solver_name: "DX01", score: 86, invite_selected: null, sent_at: null }] }, TARGET);
+  const w = worker({ bridge_candidates: [{ id: "a", solver_type: "expert", solver_name: "DX03", score: 80, invite_selected: true, sent_at: null }, { id: "b", solver_type: "expert", solver_name: "DX02", score: 81, invite_selected: true, sent_at: null },
+    { id: "c", solver_type: "expert", solver_name: "DX01", score: 86, invite_selected: null, sent_at: null }], invitations: [{ candidate_id: "a", guardian_result: "opted_out" }, { candidate_id: "b", guardian_result: "ok" }] }, TARGET);
   await w.run({ event: "shortlisted", challenge_id: CH, ref: "b" });
-  assertMatch(w.posts[0].body.text, /^IndustryBridge invitations\nNo invitation went out\. DX03: opted out/);
+  assertMatch(w.posts[0].body.text, /^IndustryBridge invitations\nNo invitation went out\.\nDX03: opted out of invitations\.\nDX02: the email could not be sent/);
 });
 
 Deno.test("no connection or no webhook: nothing is sent, but the search still starts", async () => {
