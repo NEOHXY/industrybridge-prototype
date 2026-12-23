@@ -75,7 +75,7 @@ students, researchers and companies through hackathons and industry challenges.
 | `ib:public-bulk` | Gemini flash-lite → Groq gpt-oss-20b → OpenRouter `:free` → Cloudflare GLM | yes (public data only) |
 | `ib:malaysia` | ILMU (mini-v3.3 bulk, v3.1 visible) → Gemini flash → Groq gpt-oss-120b → English only | yes (public data only) |
 | `ib:design` | Gemini flash → Groq gpt-oss-120b → Gemini flash-lite → Cloudflare Llama | yes (public data only) |
-| `ib:search` | Gemini flash-lite + Search → Gemini flash + Search → ILMU web search → verified list only | yes (anonymised keywords only) |
+| `ib:search` | gpt-oss-20b with browser search → ILMU with web search → gpt-oss-120b with browser search → Gemini flash-lite + Search | yes (anonymised keywords only) |
 | `ib:embed` | gemini-embedding-001 → ILMU bge-m3 (own column) → keyword score | yes (public text only) |
 | `ib:guard` | Groq prompt-guard-2-86m (+ gpt-oss-safeguard outbound) → prompt-guard-2-22m → code rules | no |
 | `ib:image` | Cloudflare FLUX.2 klein 4B drafts → Leonardo Phoenix 1.0 final → FLUX.1 schnell / Qwen-Image / HTML headline | no |
@@ -542,7 +542,7 @@ Started by status changes, pg_cron or the browser agents; they must finish even 
 | Agent | Trigger | Job class | Input → output | Guardrails / prompt gist |
 | --- | --- | --- | --- | --- |
 | research_scout (R1–R4) | challenge → Scouting | `ib:embed` + code | brief → 40 pre-ranked experts with grants, papers | code rules from old `scoutResearch_`; feeds matchmaker |
-| vendor_scout (P1 + P2) | challenge → Scouting (always with research) | `ib:search` | anonymised keywords → 6 Malaysian **solution** companies (not equipment makers) with website and evidence URL | "Find Malaysian companies that deliver solutions for these keywords…"; no website = dropped; failure → only `partners.verified = true`; never invented names |
+| vendor_scout (P1), built as the partner hunt crew | the client asks for it when no company on the list fits | `ib:search` for the Scouts, `ib:confidential` for Lead, Skeptic and Scorer, `ib:public-bulk` for the Verifier | public search words → Malaysian companies with quotes from their own websites, an objection, five scores, and the rejected ones with the reason | PLAN.md 8.9, `supabase/functions/_shared/agents/partner_hunt.ts` |
 | project_planner | client accepts | `ib:confidential` | winning proposal + brief → 4–5 milestones | "Write 4–5 milestones with dates from the start date given…" |
 | event_extractor | Event Scout adapters (Devpost, Luma, web, RSS, Instagram) | `ib:public-bulk`; Malay/mixed → `ib:malaysia` (ilmu-mini) | page/post text → `{title, organiser, deadlines, format, place, prize, link, topic, is_real_competition, in_malaysia_or_online, confidence}` | "Extract only what the text says; null when missing." De-dup in code; low confidence → admin queue |
 | source_scout | weekly | `ib:public-bulk` | recent posts → new organiser accounts (pending) | admin approves |

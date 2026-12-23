@@ -3,7 +3,14 @@
 // So Row Level Security, not this code, decides what a tool returns.
 import { createLlm } from '../llm/router.ts';
 import { SupabaseStore } from '../llm/store.ts';
+import { visitorLabel } from '../agent_llm.ts';
+import { type Web, WebError } from '../web/page.ts';
+import { serverWeb } from '../web/server.ts';
 import { handleMcp, type McpServer, type ToolCtx, ToolError } from './server.ts';
+
+/** The free searches are few and shared with the agents on the server, so visitors get a part of them. A search from the cache is free. */
+export const WEB_LIMITS = { perVisitorDay: 16, allDay: 60, readsPerMinute: 30 };
+const reads = new Map<string, number[]>();   // per instance: enough to stop somebody who keeps one site busy through us
 
 export function serveMcp(server: McpServer) {
   Deno.serve((req) => handleMcp(server, req, () => contextFor(req)));
@@ -41,7 +48,29 @@ function contextFor(req: Request): ToolCtx {
       const r = await llm.embed({ texts: [text], confidential, ctx: { agent: 'mcp.search_experts' } });
       return { column: r.column, vector: r.vectors[0] };
     },
-    // deno-lint-ignore no-explicit-any
-    logAi: (row) => store.logCall(row as any),
+    web: visitorWeb(req, env, store, url, service),
+  };
+}
+
+function visitorWeb(req: Request, env: (n: string) => string | undefined, store: SupabaseStore, url: string, service: string): Web {
+  const label = visitorLabel(req).then((l) => l.replace(/^browser:/, 'web:'));
+  const since = () => new Date(Date.now() - 86_400_000).toISOString();
+  const count = async (filter: string) => {
+    const r = await fetch(`${url}/rest/v1/ai_calls?select=id&${filter}&created_at=gte.${encodeURIComponent(since())}`, { method: 'HEAD', headers: { apikey: service, authorization: `Bearer ${service}`, prefer: 'count=exact' } });
+    return Number(r.headers.get('content-range')?.split('/')[1] ?? 0);
+  };
+  return {
+    async search(a) {
+      const who = await label;
+      if (await count(`agent=eq.${encodeURIComponent(who)}`) >= WEB_LIMITS.perVisitorDay) throw new WebError('You have used today\'s free web searches. Try again tomorrow.');
+      if (await count('agent=like.' + encodeURIComponent('web:*')) >= WEB_LIMITS.allDay) throw new WebError('Today\'s free web searches are used up. Try again tomorrow.');
+      return await serverWeb({ env, store, agent: who }).search(a);
+    },
+    async read(a) {
+      const who = await label, t = Date.now(), mine = (reads.get(who) ?? []).filter((x) => t - x < 60_000);
+      if (mine.length >= WEB_LIMITS.readsPerMinute) throw new WebError('Too many pages at once. Wait a minute.');
+      reads.set(who, [...mine, t]);
+      return await serverWeb({ env, store }).read(a);
+    },
   };
 }
