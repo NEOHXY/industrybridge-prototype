@@ -40,7 +40,7 @@ export function bidText(name: unknown, p: Record<string, any>): string {
     team && `Team: ${team}`,
     p.support_months != null && `Support: ${p.support_months} months`,
     p.ip_terms && `IP: ${plain(p.ip_terms, 200)}`,
-    p.payment_terms && `Payment: ${plain(p.payment_terms, 200)}`,
+    p.payment_terms && `Payment: ${plain(p.payment_terms, 200).replace(/_/g, " ")}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -60,7 +60,10 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
         "", "Next: finding experts and companies. The shortlist comes here in a few minutes."].filter((x) => x === "" || x).join("\n") };
     }
     case "shortlisted": {
-      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&select=solver_type,solver_name,org,score,evidence,rank&order=rank.asc`);
+      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&select=solver_type,solver_name,org,score,evidence,rank,invite_selected,sent_at&order=rank.asc`);
+      // back from the invitations with nobody invited: say why instead of repeating the list
+      const held = k.filter((x) => x.invite_selected && !x.sent_at);
+      if (held.length && !k.some((x) => x.sent_at)) return { link, text: `IndustryBridge invitations\nNo invitation went out. ${held.map((x) => plain(x.solver_name, 80)).join(", ")}: opted out, invited in the last week, or no contact address. Tick other names here: ${link}` };
       const list = (type: string, title: string) => {
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];

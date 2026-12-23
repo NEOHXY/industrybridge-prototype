@@ -62,6 +62,7 @@ Deno.test("text from others cannot carry links, smart values, mentions or images
 Deno.test("a bid is written the way the IndustryBridge app in Jira reads it", () => {
   assertEquals(bidText("DX01 (demo)", { cost_rm: 52000, weeks: 12, approach: "Second look", team: "1 expert", students: [{}, {}], support_months: 6, ip_terms: "Client owns it" }),
     "Proposal: DX01 (demo)\nPrice: RM 52,000\nTimeline: 12 weeks\nApproach: Second look\nTeam: 1 expert, 2 students\nSupport: 6 months\nIP: Client owns it");
+  assertMatch(bidText("DX01", { payment_terms: "by_milestone" }), /Payment: by milestone$/);
 });
 
 // deno-lint-ignore no-explicit-any
@@ -106,6 +107,12 @@ Deno.test("shortlist, invitations, plan and test comment", async () => {
   assertEquals(w.posts[2].body.milestones, [{ title: "Start", week: 1, due: null }, { title: "Pilot", week: 8, due: null }]);
   await w.run({ event: "test", connection_id: K1, issue_key: "KAN-1" });
   assertEquals(w.posts[3].body.issues, ["KAN-1"]);
+});
+
+Deno.test("every ticked name was held back: Jira hears why, not the same list again", async () => {
+  const w = worker({ bridge_candidates: [{ solver_type: "expert", solver_name: "DX03", score: 80, invite_selected: true, sent_at: null }, { solver_type: "expert", solver_name: "DX01", score: 86, invite_selected: null, sent_at: null }] }, TARGET);
+  await w.run({ event: "shortlisted", challenge_id: CH, ref: "b" });
+  assertMatch(w.posts[0].body.text, /^IndustryBridge invitations\nNo invitation went out\. DX03: opted out/);
 });
 
 Deno.test("no connection or no webhook: nothing is sent, but the search still starts", async () => {
