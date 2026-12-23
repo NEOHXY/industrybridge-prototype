@@ -81,6 +81,16 @@ check('the same company under the same website is not added again', await (async
   await as('service_role'); const h2 = (await one(`insert into partner_hunts (challenge_id, status) values ($1, 'done') returning id`, [ch])).id, again = (await put(h2, 'Filmworks (M) Sdn Bhd', 'filmworks.com.my', 'maybe', 50)).id;
   await as('authenticated', admin); return (await one(`select hunt_review($1, 'added') id`, [again])).id === pid; })());
 
+// ---- stopped half way ----
+await as(null); await db.query(`update partner_hunts set status = 'failed', board = '{"phase":"doubt"}', note = 'busy' where id = $1`, [hunt]);
+await db.query(`update partner_hunts set created_at = created_at - interval '1 minute' where id <> $1`, [hunt]);
+const jobs = async () => (await one(`select count(*)::int n from jobs where kind = 'partner.hunt' and payload ->> 'hunt_id' = $1`, [hunt])).n, before = await jobs();
+await as('authenticated', owner);
+check('a hunt that stopped half way goes on, it is not a new one', (await one(`select hunt_partners($1) id`, [ch])).id === hunt);
+await as(null);
+check('from its own board', await (async () => { const h = await one(`select status, note, board ->> 'phase' p from partner_hunts where id = $1`, [hunt]); return h.status === 'queued' && h.note === null && h.p === 'doubt' && await jobs() === before + 1; })());
+await db.query(`update partner_hunts set status = 'done', board = '{"phase":"done"}' where id = $1`, [hunt]);
+
 // ---- a few a day ----
 await as('authenticated', owner);
 await db.query(`select hunt_partners($1)`, [ch]); await as(null); await db.query(`update partner_hunts set status = 'failed'`); await as('authenticated', owner);

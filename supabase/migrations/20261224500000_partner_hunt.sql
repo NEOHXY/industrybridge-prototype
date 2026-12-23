@@ -2,7 +2,8 @@
 -- one on the web. Safe to run again. Needs 20261212300100_bridge_agents, 20261212200100_mcp_tools and
 -- 20261224300000_public_records_no_mail. Only adds: no existing table or function changes.
 --
---   hunt_partners(challenge)      the client asks for it → job partner.hunt (one at a time; 3 a day per problem, 12 a day in all)
+--   hunt_partners(challenge)      the client asks for it → job partner.hunt (one at a time; 3 a day per problem, 12 a day in all;
+--                                 a hunt that stopped half way goes on from its board)
 --   partner_hunts                 one row per hunt; board = the shared state of the crew, saved after every phase
 --   hunt_finds                    every company the crew looked at, with quotes and links, also the rejected ones and why
 --   hunt_review(find, action)     the client puts a find aside; an admin adds it to the directory as a public record
@@ -77,6 +78,14 @@ begin
   if not exists (select 1 from public.challenge_briefs where challenge_id = p_ch) then raise exception 'Write the brief first.' using errcode = 'P0001'; end if;
   select id into v_id from public.partner_hunts where challenge_id = p_ch and status in ('queued', 'running', 'waiting');
   if v_id is not null then return v_id; end if;                    -- pressed twice
+  -- the last hunt stopped half way (busy models, a crash): it goes on from its board, with what is left of its own budget
+  update public.partner_hunts h set status = 'queued', note = null, finished_at = null, updated_at = now()
+   where h.id = (select x.id from public.partner_hunts x where x.challenge_id = p_ch order by x.created_at desc limit 1)
+     and h.status = 'failed' and h.created_at > v_day and coalesce(h.board ->> 'phase', 'done') <> 'done' returning id into v_id;
+  if v_id is not null then
+    insert into public.jobs (kind, payload) values ('partner.hunt', jsonb_build_object('hunt_id', v_id, 'challenge_id', p_ch, 'is_demo', c.is_demo));
+    return v_id;
+  end if;
   if (select count(*) from public.partner_hunts where challenge_id = p_ch and created_at > v_day) >= 3 then
     raise exception 'The agents looked three times today for this problem. Rewrite the brief, or try again tomorrow.' using errcode = 'P0001';
   end if;
