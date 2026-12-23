@@ -88,9 +88,12 @@ check('C01 and O01 are clients, M01 a mentor, none of them a student',
                where p.email in ('c01@demo.industrybridge.test','o01@demo.industrybridge.test','m01@demo.industrybridge.test') and r.role = 'student'`)) === 0);
 
 // Act 5: experts and partners to match
-check('11 experts (8 real from OpenAlex + 3 demo) with 26 papers',
-  (await n(`select count(*) n from experts`)) === 11 && (await n(`select count(*) n from publications`)) === 26);
-check('9 partners (7 real + 2 demo)', (await n(`select count(*) n from partners`)) === 9);
+check('97 experts (94 real from OpenAlex + 3 demo) with their papers',
+  (await n(`select count(*) n from experts`)) === 97 && (await n(`select count(*) n from publications`)) === 364);
+check('24 partners (22 real + 2 demo)', (await n(`select count(*) n from partners`)) === 24);
+check('no real researcher or company has an email address or an owner',
+  (await n(`select count(*) n from expert_contacts c join experts e on e.id = c.expert_id where e.source = 'OpenAlex'`)) === 0
+  && (await n(`select (select count(*) from experts where source = 'OpenAlex' and claimed_by is not null) + (select count(*) from partners where source = 'public web' and claimed_by is not null) n`)) === 0);
 check('expert emails only in expert_contacts (demo .test addresses)',
   (await n(`select count(*) n from expert_contacts where email like '%.test'`)) === (await n(`select count(*) n from expert_contacts`))
   && !(await one(`select 1 from information_schema.columns where table_name = 'experts' and column_name = 'email'`)));
