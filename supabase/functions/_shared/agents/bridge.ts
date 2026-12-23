@@ -322,6 +322,7 @@ const htmlMail = (body: string, link: string, optout: string, why = "") =>
 
 /** Where an invitation to a company outside IndustryBridge is addressed: the same one every time, so opt-outs hold. */
 export const standIn = (site: string) => `${site.trim().toLowerCase()}@not-joined.test`;
+export const isStandIn = (to: unknown) => /@not-joined\.test$/.test(String(to ?? ""));
 /** Under the mail to somebody who has never heard of us: where we read about them, and that this is all we have. */
 const whyYou = (f: any) => { const x = (f.facts ?? []).find((y: any) => y.kind !== "answer") ?? {}; return `Why you: we read ${x.url || f.website}${x.quote ? ` ("${clip(x.quote, 160)}")` : ""}. You are not a member of IndustryBridge, and we keep no email address of yours.`; };
 

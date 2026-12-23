@@ -3,6 +3,7 @@
 // saved. It goes to the "Incoming webhook" rule the client made in Jira Automation, so IndustryBridge holds no Jira login.
 import type { AgentContext, AgentDef } from "./framework.ts";
 import { clientUrl, linkSecret } from "../links.ts";
+import { isStandIn } from "./bridge.ts";
 
 export const io = { fetch: ((...a: Parameters<typeof fetch>) => fetch(...a)) as typeof fetch, linkSecret };
 
@@ -94,12 +95,17 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
           : "Nobody has been contacted. Who was looked at and why nobody fits is under My challenges. You can also open the problem to students there.", `The shortlist: ${link}`].join("\n") };
     }
     case "invited": {
-      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&invite_selected=is.true&select=solver_name,sent_at`);
+      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&invite_selected=is.true&select=id,solver_name,sent_at`);
       const c = await one("challenges", `id=eq.${ch}&select=bid_deadline`);
       const sent = k.filter((x) => x.sent_at), held = k.length - sent.length;
-      return { link, text: ["IndustryBridge invitations", sent.length ? `Sent to ${sent.map((x) => plain(x.solver_name, 80)).join(", ")}.` : "No invitation was sent.",
+      // a company the partner hunt found: its letter went to a stand-in address, so never say that it was sent to them
+      const inv = sent.length ? await db.select("invitations", `candidate_id=in.(${sent.map((x) => x.id).join(",")})&select=candidate_id,email_to`) : [];
+      const far = new Set(inv.filter((x) => isStandIn(x.email_to)).map((x) => x.candidate_id));
+      const names = (of: typeof sent) => of.map((x) => plain(x.solver_name, 80)).join(", "), near = sent.filter((x) => !far.has(x.id)), out = sent.filter((x) => far.has(x.id));
+      return { link, text: ["IndustryBridge invitations", near.length > 0 && `Sent to ${names(near)}.`, !sent.length && "No invitation was sent.",
+        out.length > 0 && `Letter written for ${names(out)}. ${out.length === 1 ? "This company has" : "These companies have"} not joined IndustryBridge, and this is a demo: nothing was sent to ${out.length === 1 ? "it" : "them"}. Read the letter under My challenges.`,
         held > 0 && `${held} not sent: they opted out, were invited in the last week, or have no contact address.`,
-        sent.length && c?.bid_deadline && `Bids are due ${day(c.bid_deadline)}. Each bid is added here as a comment.`].filter(Boolean).join("\n") };
+        near.length > 0 && c?.bid_deadline && `Bids are due ${day(c.bid_deadline)}. Each bid is added here as a comment.`].filter(Boolean).join("\n") };
     }
     case "bid": case "withdrawn": {
       const p = await one("proposals", `id=eq.${input.proposal_id}&challenge_id=eq.${ch}&select=*`);
