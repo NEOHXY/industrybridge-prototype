@@ -54,6 +54,14 @@ const CAND2 = (await one(`insert into candidates (challenge_id, solver_type, exp
 await db.query(`insert into candidates (challenge_id, solver_type, partner_id) values ($1, 'partner', $2)`, [CH, PTN]);
 await db.query(`insert into proposals (challenge_id, candidate_id, approach, cost_rm) values ($1, $2, 'Vision model', 95000)`, [CH, CAND]);
 await db.query(`insert into proposals (challenge_id, candidate_id, approach, cost_rm) values ($1, $2, 'Other plan', 120000)`, [CH, CAND2]);
+// a real researcher and a real company from public records: listed and matched, but they never joined
+const REAL = (await one(`insert into experts (name, source) values ('Prof. Public Record', 'OpenAlex') returning id`)).id;
+const REALCO = (await one(`insert into partners (company, source) values ('Public Record Sdn Bhd', 'public web') returning id`)).id;
+const DEMOX = (await one(`insert into experts (name, source) values ('Dr. Persona', 'demo') returning id`)).id;
+const PICK = (await one(`insert into challenges (code, owner_id, title, problem_text, status) values ('CH009', $1, 'Snacks go soft', 'x', 'shortlisted') returning id`, [P.client2])).id;
+const invite = async (type, col, solver) => (await one(`insert into invitations (candidate_id) values ($1) returning id`,
+  [(await one(`insert into candidates (challenge_id, solver_type, ${col}) values ($1, $2, $3) returning id`, [PICK, type, solver])).id])).id;
+const [I_REAL, I_REALCO, I_DEMO] = [await invite('expert', 'expert_id', REAL), await invite('partner', 'partner_id', REALCO), await invite('expert', 'expert_id', DEMOX)];
 await db.query(`insert into hackathon_library (title) values ('Past hack')`);
 await db.query(`insert into jobs (kind) values ('noop')`);
 
@@ -75,7 +83,7 @@ const check = (role, label, cond) => { cond ? ok++ : bad++; console.log(`${cond 
 await as('anon', async () => {
   check('anon', 'sees the open program, not the draft', (await count(`select 1 from programs`)) === 1);
   check('anon', 'sees the hackathon library', (await count(`select 1 from hackathon_library`)) === 1);
-  check('anon', 'sees public experts but not the hidden one', (await count(`select * from experts`)) === 2);
+  check('anon', 'sees public experts but not the hidden one', (await count(`select * from experts`)) === 4);
   check('anon', 'cannot read profiles', await denied(`select * from profiles`));
   check('anon', 'cannot read challenges', (await count(`select 1 from challenges`).catch(() => 0)) === 0);
   check('anon', 'cannot create a program', await denied(`insert into programs (name) values ('x')`));
@@ -136,7 +144,10 @@ await as('client', async () => {
 });
 await as('client2', async () => {
   check('client', "another client cannot see the first client's challenge or bids",
-        (await count(`select 1 from challenges`)) === 0 && (await count(`select 1 from proposals`)) === 0);
+        (await count(`select 1 from challenges where id = $1`, [CH])) === 0 && (await count(`select 1 from proposals`)) === 0);
+  check('client', 'can tick who to invite', (await affected(`update invitations set selected = true where id = $1`, [I_REAL])) === 1);
+  check('client', 'cannot type an email address into an invitation', await denied(`update invitations set email_to = 'someone@uni.edu.my' where id = $1`, [I_REAL])
+        && await denied(`update invitations set selected = true, email_to = 'someone@uni.edu.my' where id = $1`, [I_DEMO]));
   check('client', "cannot edit someone else's program", (await affected(`update programs set name = 'x' where id = $1`, [OPEN])) === 0);
 });
 
@@ -164,6 +175,17 @@ await as('admin', async () => {
   check('admin', 'reads the job queue', (await count(`select 1 from jobs`)) === 1);
   check('admin', 'can grant a role', (await affected(`insert into user_roles (user_id, role) values ($1, 'mentor')`, [P.s2])) === 1);
 });
+
+// people and companies from public records: not even the server (the agents' service key) can give them an address
+const refused = async (sql, p) => { try { await db.query(sql, p); return false; } catch (e) { return /has not joined/.test(e.message); } };
+check('server', 'a real researcher who has not joined can get no email address', await refused(`insert into expert_contacts (expert_id, email) values ($1, 'x@uni.edu.my')`, [REAL]));
+check('server', 'an invitation to a real researcher or company who has not joined can hold no address',
+  await refused(`update invitations set email_to = 'x@uni.edu.my' where id = $1`, [I_REAL]) && await refused(`update invitations set email_to = 'x@co.my' where id = $1`, [I_REALCO]));
+check('server', 'the block is still recorded on the invitation', (await affected(`update invitations set guardian_result = 'no_contact', email_to = null where id = $1`, [I_REAL])) === 1);
+check('server', 'a fictional persona can still be invited', (await affected(`insert into expert_contacts (expert_id, email) values ($1, 'dx@uni.test')`, [DEMOX])) === 1
+  && (await affected(`update invitations set email_to = 'dx@uni.test' where id = $1`, [I_DEMO])) === 1);
+await db.query(`update experts set claimed_by = $1 where id = $2`, [P.s2, REAL]);
+check('server', 'once they join and claim the profile, they can be invited', (await affected(`insert into expert_contacts (expert_id, email) values ($1, 'x@uni.edu.my')`, [REAL])) === 1);
 
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

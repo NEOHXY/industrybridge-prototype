@@ -5,7 +5,7 @@ import { MemoryStore } from "../_shared/llm/store.ts";
 import { MemoryJobsStore, runWorker } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
 import { band, cleanMilestones, env, fitScore, guardian, hideCompany, marketRange, recommend, words } from "../_shared/agents/bridge.ts";
-import type { Email } from "../_shared/email.ts";
+import { type Email, sendEmail } from "../_shared/email.ts";
 import type { Db } from "../_shared/db.ts";
 
 env.linkSecret = () => "test-secret";
@@ -250,4 +250,35 @@ Deno.test("a failing live-feed line does not fail a step whose work is saved", a
     await step(w, "challenge.brief");
     assertEquals(w.ch.status, "briefed");
   } finally { failLog = false; }
+});
+
+Deno.test("people and companies from public records are never written to, even with DEMO_MODE off", async () => {
+  const w = world();
+  const vars: Record<string, string> = { DEMO_MODE: "false", BREVO_API_KEY: "k", BREVO_SENDER_EMAIL: "team@ib.example" };
+  const [realGet, realFetch] = [Deno.env.get, globalThis.fetch];
+  const brevo: string[] = [];
+  const mailDb = { from: () => ({ insert: async () => ({}), select: () => ({ eq: () => ({ is: () => ({ limit: async () => ({ data: [] }) }) }) }) }) } as any;
+  Deno.env.get = (k) => vars[k];
+  globalThis.fetch = (async (_url: string, init: RequestInit) => { brevo.push(JSON.parse(init.body as string).to[0].email); return Response.json({ messageId: "m" }); }) as unknown as typeof fetch;
+  try {
+    w.ch.status = "inviting";
+    w.t.candidates = [
+      { id: "k1", code: "CH001-E1", solver_type: "expert", expert_id: "real-expert", partner_id: null, evidence: "Papers." },   // no row in expert_contacts
+      { id: "k2", code: "CH001-P1", solver_type: "partner", expert_id: null, partner_id: P1, evidence: "Projects." },           // claimed_by is null
+    ];
+    w.t.invitations = w.t.candidates.map((k, i) => ({ id: `inv${i + 1}`, candidate_id: k.id, selected: true, sent_at: null }));
+    const jobs = new MemoryJobsStore();
+    jobs.enqueue("challenge.invite", { challenge_id: CH });
+    const [r] = await runWorker({ jobs, llm: w.llm, agents: AGENTS, db: w.db, mail: (e) => sendEmail(e, mailDb) });
+    assertEquals(r.status, "done", JSON.stringify(r));
+    assertEquals(brevo, [], "nothing reaches the mail service");
+    assertEquals(w.t.invitations.map((i) => [i.guardian_result, i.sent_at, i.email_to]), [["no_contact", null, null], ["no_contact", null, null]]);
+    assertEquals(w.ch.status, "shortlisted");
+    // the same set-up does send when there is an address, so the empty list above means something
+    assertEquals((await sendEmail({ to: "someone@ib.example", subject: "s", html: "h", text: "t", kind: "invite" }, mailDb)).sent, true);
+    assertEquals(brevo, ["someone@ib.example"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    Deno.env.get = realGet;
+  }
 });
