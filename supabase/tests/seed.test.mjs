@@ -105,6 +105,13 @@ check('13 past hackathons, 10 sponsors, 11 topics; H013 links to P006',
   (await n(`select count(*) n from hackathon_library`)) === 13 && (await n(`select count(*) n from sponsors`)) === 10
   && (await n(`select count(*) n from sponsor_topics`)) === 11
   && !!(await one(`select 1 from hackathon_library h join programs p on p.id = h.program_id where h.code = 'H013' and p.code = 'P006'`)));
+// the solvers-only files, for a database that is already in use
+const solverDir = path.join(here, '..', 'seed', 'solvers');
+await db.query(`update experts set claimed_by = $1, title = 'My own title' where code = 'DX01'`, [s01]);
+for (const f of fs.readdirSync(solverDir).sort()) await db.exec(fs.readFileSync(path.join(solverDir, f), 'utf8'));
+check('solvers/*.sql add nothing twice and leave a claimed profile alone',
+  first === await snapshot() && (await one(`select title from experts where code = 'DX01'`)).title === 'My own title');
+
 check('exactly one embed.experts job is queued, even after two seed runs',
   (await n(`select count(*) n from jobs where kind = 'embed.experts' and status = 'queued'`)) === 1);
 check('every row the seed wrote is flagged is_demo',

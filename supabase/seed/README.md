@@ -13,7 +13,9 @@ No secret key is needed.
   Receipt codes are kept from the first run.
 - **What it loads:** 15 fictional people (auth users without passwords, `.test` emails), 6 programs with
   modules, teams, submissions, room R001, hall records and mentor slots; the 12 students sign up for P001
-  through `register_solo`; CH001 and its company; 11 experts with papers; 9 partners; 13 past hackathons, sponsors, topics.
+  through `register_solo`; CH001 and its company; 102 experts with papers (94 real, 8 fictional); 24 partners (22 real, 2 fictional); 13 past hackathons, sponsors, topics.
+- **Only the experts and companies:** `solvers/*.sql` add or refresh those rows in a database that is already in use, and touch
+  nothing else. Run them with the "Supabase setup" workflow: `../seed/solvers/01.sql,../seed/solvers/02.sql,…`.
 - **Embeddings:** the seed queues one `embed.experts` job (never two at once); celine's jobs worker (T1.3, #38)
   embeds the experts through `llm.embed()` and only re-embeds experts whose text changed.
 - **Not loaded yet:** `_staged_proposals` (bids go in when CH001 reaches `receiving`).
