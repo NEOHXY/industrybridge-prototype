@@ -141,9 +141,18 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
         ...(rank.length > 1 ? ["", "So far:", ...rank.slice(0, 5).map((x, i) => `${i + 1}. ${plain(x.title, 100)} ${x.total}/30`)] : []),
         "", `This is a first reading by AI. The decision is yours: ${link}`].join("\n") };
     }
+    // the funding step (20261224600000_funding.sql): a draft is ready. Money and checks are from code (funding.js), not from the model
+    case "funding": {
+      const d = (await one("funding_drafts", `id=eq.${input.draft_id}&challenge_id=eq.${ch}&status=eq.ready&select=draft`))?.draft;
+      if (!d) return null;
+      return { link, text: ["IndustryBridge funding", `A first draft of an application for ${plain(d.scheme, 80)} is ready.`, `Project with ${plain(d.solver, 100)}: ${rm(d.cost_rm)}.`,
+        d.grant_rm != null && `The scheme could pay ${d.guess ? "up to " : ""}${rm(d.grant_rm)}. The company pays ${d.guess ? "at least " : ""}${rm(d.own_rm)}.`, "", "Check before you apply:",
+        ...(Array.isArray(d.confirm) ? d.confirm : []).slice(0, 5).map((x: string) => `- ${plain(x, 260)}`), "",
+        "Nothing was sent to an agency. The full draft is under My challenges on IndustryBridge."].filter((x) => x === "" || x).join("\n") };
+    }
     case "engaged": case "planned": {
       const e = event === "planned" ? await one("engagements", `id=eq.${input.engagement_id}&challenge_id=eq.${ch}&select=*`) : await one("engagements", `challenge_id=eq.${ch}&select=*&order=created_at.desc&limit=1`);
-      if (event === "engaged") return { link, text: `IndustryBridge decision\n${e ? `${plain(e.solver_name, 100)} was selected.` : "A solver was selected."} The project plan comes next.` };
+      if (event === "engaged") return { link, text: `IndustryBridge decision\n${e ? `${plain(e.solver_name, 100)} was selected.` : "A solver was selected."} The project plan comes next.\nBefore you sign: a government scheme may pay a part of it. See Government funding under My challenges on IndustryBridge.` };
       if (!e) return null;
       const ms: NonNullable<Update["milestones"]> = (Array.isArray(e.milestones) ? e.milestones : []).slice(0, 12)
         .map((m: Record<string, any>) => ({ title: plain(m.title ?? m.name, 120), week: m.week ?? null, due: m.due ?? null }));

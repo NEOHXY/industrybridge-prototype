@@ -86,3 +86,13 @@ verify_agent itself and the auditor are tested in `functions/tests/trust.test.ts
 ```sh
 node trust_redteam_sql.test.mjs
 ```
+
+# Funding test (PLAN.md 8.10)
+
+The company's answers and the drafts: only the company reads them, wrong answers are refused, one draft at a time, six a day
+for a problem and 30 for everybody, only bids of the own problem, one comment for a linked Jira work item. The page and the
+database must accept the same answers. The rules of the schemes are tested in `supabase/functions/tests/funding.test.ts`.
+
+```sh
+node funding_sql.test.mjs
+```

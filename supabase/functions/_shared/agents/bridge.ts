@@ -13,6 +13,7 @@
 import type { AgentContext, AgentDef } from "./framework.ts";
 import type { Schema } from "../llm/validate.ts";
 import { solverUrl, linkSecret } from "../links.ts";
+import { fundingHint } from "../funding.js";
 
 /** Swappable in tests (they run without env access). */
 export const env = { linkSecret };
@@ -133,6 +134,7 @@ export const scoper: AgentDef = {
       est_research: clip(j.est_research, 120) || null, est_partner: clip(j.est_partner, 120) || null, est_open: clip(j.est_open, 120) || null,
       why_research: clip(j.why_research, 300) || null, why_partner: clip(j.why_partner, 300) || null, why_open: clip(j.why_open, 300) || null,
       recommended_track: rec.track,
+      funding_hint: fundingHint(j, c, rec.track),   // code, from a fixed list of schemes (8.10)
       recommend_reason: clip(j[`why_${rec.track}`], 300) + (rec.close ? ` The ${rec.close} route is close behind (${scores[rec.close]} vs ${scores[rec.track]}).` : ""),
       updated_at: new Date().toISOString(),
     };
