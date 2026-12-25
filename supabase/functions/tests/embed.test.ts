@@ -15,7 +15,7 @@ function embedFetch(plan: Record<string, number | "ok">, seen: any[] = []) {
     seen.push({ url, body });
     const r = plan[body.model] ?? "ok";
     if (r !== "ok") return new Response("err", { status: r });
-    const dims = body.model === "bge-m3" ? 1024 : body.dimensions;
+    const dims = body.model.endsWith("bge-m3") ? 1024 : body.dimensions;
     return Response.json({ data: body.input.map((_: string, i: number) => ({ index: i, embedding: vec(dims) })), usage: { prompt_tokens: 7 } });
   }) as unknown as typeof fetch;
 }
@@ -43,6 +43,16 @@ Deno.test("embed: confidential text skips Gemini", async () => {
   const r = await llm.embed({ texts: ["secret brief"], confidential: true });
   assertEquals(r.provider, "ilmu");
   assert(!seen.some((s) => s.url.includes("googleapis")));
+});
+
+const CF = { ...KEYS, CF_API_TOKEN: "k", CF_ACCOUNT_ID: "acc" } as Record<string, string>;
+Deno.test("embed: ILMU credit stopped -> confidential text goes to Cloudflare's bge-m3, same column, never Gemini", async () => {
+  const store = new MemoryStore(), seen: any[] = [];
+  store.tokensUsed = () => Promise.resolve(800_000);
+  const llm = createLlm({ store, env: (k) => CF[k], fetch: embedFetch({}, seen) });
+  const r = await llm.embed({ texts: ["secret brief"], confidential: true });
+  assertEquals([r.provider, r.model, r.dims, r.column], ["cloudflare", "@cf/baai/bge-m3", 1024, "embedding_bge"]);
+  assertEquals(seen.map((s) => s.url), ["https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/embeddings"]);
 });
 
 Deno.test("embed: all down -> LlmError (caller uses keyword scoring)", async () => {
@@ -109,6 +119,24 @@ Deno.test("worker: an expert with only the Gemini vector gets just the bge-m3 on
   assert(row.embedding_bge.startsWith("["));
   assertEquals(row.model, "gemini-embedding-001 + bge-m3");
   assertEquals(seen.map((x) => x.body.model), ["bge-m3"]);
+});
+
+Deno.test("worker: Cloudflare fills in for ILMU, and is not asked again for experts who have a vector", async () => {
+  const run = async (model: string | null, plan: Record<string, number>) => {
+    const { db, inserts } = fakeDb({
+      experts: [{ id: "e2", fields: ["IoT"], university: "USM", publications: [], expert_embeddings: model && { fingerprint: "Fields: IoT\nUSM", model } }],
+    });
+    const jobs = new MemoryJobsStore(), seen: any[] = [];
+    jobs.enqueue("embed.experts", {});
+    const llm = createLlm({ store: new MemoryStore(), env: (k) => CF[k], fetch: embedFetch(plan, seen) });
+    await runWorker({ jobs, llm, agents: AGENTS, db });
+    return { row: inserts.find((i) => i.table === "expert_embeddings")?.rows[0], asked: seen.map((x) => x.body.model) };
+  };
+  const a = await run(null, { "bge-m3": 500 });
+  assertEquals(a.row.model, "gemini-embedding-001 + @cf/baai/bge-m3");
+  assert(a.row.embedding.startsWith("[") && a.row.embedding_bge.startsWith("["));
+  assertEquals((await run("gemini-embedding-001 + bge-m3", {})).asked, []);
+  assertEquals((await run("gemini-embedding-001 + @cf/baai/bge-m3", {})).asked, []);
 });
 
 Deno.test("worker: if ILMU is down the Gemini vector is still saved, and the job says why", async () => {
