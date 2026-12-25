@@ -50,7 +50,12 @@ Deno.serve(async (req) => {
   const bk = env("BREVO_API_KEY");
   if (bk) {
     const r = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1", { headers: { "api-key": bk, accept: "application/json" } });
-    out.push({ provider: "brevo", ok: r.ok, status: r.status });
+    // what became of the last two days' mails, per kind: numbers only, never an address (this lands in a public log)
+    const ev = await fetch("https://api.brevo.com/v3/smtp/statistics/events?days=2&limit=300&sort=desc", { headers: { "api-key": bk, accept: "application/json" } })
+      .then(async (x) => x.ok ? await x.json() : { error: `events: HTTP ${x.status}` }).catch((e) => ({ error: String(e).slice(0, 120) }));
+    const n: Record<string, number> = {};
+    for (const e of ev.events ?? []) { const k = `${e.tag || "no kind"} ${e.event}`; n[k] = (n[k] ?? 0) + 1; }
+    out.push({ provider: "brevo", ok: r.ok, status: r.status, reply: ev.error ?? JSON.stringify(n) });
   } else out.push({ provider: "brevo", ok: false, why: "no key (BREVO_API_KEY)" });
 
   if (opts.image) {
