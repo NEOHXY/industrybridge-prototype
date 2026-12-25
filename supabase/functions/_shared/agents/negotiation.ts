@@ -61,20 +61,17 @@ const rmText = (n: number) => `RM ${n.toLocaleString("en-MY")}`;
 
 /** What the agents do with a sealed bid, and the one line that tells both people why. Only the market range is ever named.
  *   above the market, or above what the company can pay: the company's agent bargains it down (room = its lowest and highest counter)
- *   inside the market: a small step towards the middle, down by the company's agent or up by the solver's
- *   below the market: the solver's agent asks for the low end of the market */
-export type BidPlan = { move: "down"; room: Limits; why: string } | { move: "up"; ask: number; why: string } | { move: "none" };
+ *   in the upper half of the market: a small step down towards the middle
+ *   anything lower: the bid stays as it is. The company has seen that price, so no agent ever asks for more; only the owner can */
+export type BidPlan = { move: "down"; room: Limits; why: string } | { move: "keep"; why: string };
 export function planForBid(bid: number, market: { low: number; high: number }, l: Limits): BidPlan {
   const mid = (market.low + market.high) / 2;
   if (bid > market.high || bid > l.max) {
     const max = Math.min(l.max, bid);
     return { move: "down", room: { ...l, target: Math.min(l.target, max), max }, why: bid > market.high ? "Above market price" : "Above what the company planned" };
   }
-  if (bid < market.low) return { move: "up", ask: Math.ceil(market.low / 500) * 500, why: "Below market price" };
   if (bid > mid) return { move: "down", room: { ...l, target: bid * (1 - 2 * FAIR_STEP), max: bid }, why: "In the upper half of the market price" };   // they meet half way
-  const ask = Math.min(round500(bid * (1 + FAIR_STEP)), round500(mid));
-  if (ask > bid) return { move: "up", ask, why: "In the lower half of the market price" };
-  return { move: "none" };
+  return { move: "keep", why: bid < market.low ? "already below the market price" : "already in the lower half of the market price" };
 }
 
 const STOP = new Set(["the", "and", "for", "with", "our", "from", "that", "this", "into", "need", "help", "per", "are", "can"]);
@@ -174,18 +171,11 @@ export const negotiator: AgentDef = {
       const plan = sealed ? planForBid(sealed, marketOf(ch), lim) : null;
       const room = plan?.move === "down" ? plan.room : lim;
       if (sealed && !live("solver")) {
-        const r = await offer("solver", sealed, "The price of my owner's sealed bid.", undefined, Number(bid.weeks) || undefined);
+        const r = await offer("solver", sealed, `The price of my owner's sealed bid.${plan?.move === "keep" ? ` It stays: ${plan.why}.` : ""}`, undefined, Number(bid.weeks) || undefined);
         await log(ctx, chId, who, r.ok ? `${name}'s agent starts from the sealed bid, RM ${sealed.toLocaleString("en-MY")}.`
           : `${name}'s agent could not open an offer (${r.reason ?? r.status}).`);
         t = await thread();
         if (!r.ok) { results.push({ solver: name, done: "no opening" }); continue; }
-      }
-
-      // a bid that is low for the market: the solver's agent asks for more, once, and says why
-      if (plan?.move === "up" && t.filter((o) => o.status !== "refused").length === 1 && Number(live("solver")!.price_rm) === sealed) {
-        const r = await offer("solver", plan.ask, `${plan.why}, raised to ${rmText(plan.ask)}.`, undefined, Number(bid.weeks) || undefined);
-        await log(ctx, chId, who, r.ok ? `${plan.why}: ${name}'s agent asks for ${rmText(plan.ask)}.` : `${name}'s agent keeps the bid.`);
-        t = await thread();
       }
 
       // 1. without a bid the solver's agent opens (once): scope and note from the model, price from code
@@ -214,7 +204,7 @@ export const negotiator: AgentDef = {
       let outcome = "open";
       while (counters < MAX_COUNTERS) {
         const lastSolver = Number(live("solver")!.price_rm);
-        // a price asked upwards is fine up to the ceiling; above it the company goes half way from the bid, so the ceiling stays private
+        // a price the owner raised is fine up to the ceiling; above it the company goes half way from the bid, so the ceiling stays private
         const c = !plan || plan.move === "down" ? counterPrice(room, lastSolver, counters + 1)
           : lastSolver > lim.max ? Math.max(sealed, Math.floor((sealed + lim.max) / 1000) * 500) : null;
         if (c === null) {
@@ -232,7 +222,7 @@ export const negotiator: AgentDef = {
         }
         if (!r.ok) { outcome = r.reason ?? r.status; break; }
         await log(ctx, chId, "procurement", `Counter ${counters} to ${name}: RM ${c.toLocaleString("en-MY")}.`);
-        const reply = plan?.move === "up" ? null : solverReply(lastSolver, c);
+        const reply = plan?.move === "keep" ? null : solverReply(lastSolver, c);
         if (reply === null) {
           outcome = "solver should accept";
           await log(ctx, chId, who, `${name}'s agent recommends that its owner accepts RM ${c.toLocaleString("en-MY")}.`);
