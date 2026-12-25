@@ -49,6 +49,10 @@ on:
         description: "CH001: three demo experts' personal agents negotiate with the procurement agent (floors hold; nobody accepts) (#26)"
         type: boolean
         default: false
+      demo_bids:
+        description: "Bids, counter-offer, price talks, choosing and the project plan on a sample problem of its own, with two demo experts. Removes the sample at the end; sends no mail"
+        type: boolean
+        default: false
       demo_hunt:
         description: "Partner hunt on the server (PLAN.md 8.9). run = a sample problem: the crew looks on the web and one company is invited (the mail goes to our own inbox). clean = remove that sample problem"
         type: choice
@@ -377,6 +381,67 @@ jobs:
           /tmp/sql.sh "select status from public.challenges where id = '$CH'" | jq -c '.[0]'
           /tmp/sql.sh "select status, left(coalesce(note,''),300) as note, output from public.agent_runs where agent = 'procurement' order by started_at desc limit 1" | jq -c '.[]'
           echo "public card:"; /tmp/sql.sh "select public.public_agent('demo-dx01') as card" | jq -c '.[0].card'
+
+      - name: Demo bids (a sample problem of its own, from the bids to the project plan)
+        if: ${{ inputs.demo_bids }}
+        run: |
+          q() { /tmp/sql.sh "$1"; }
+          clean() { q "with d as (delete from public.challenges where code in ('BIDDEMO', 'BACKDEMO') and is_demo returning 1) select count(*) as removed from d" | jq -c '.[0]'; }
+          clean; trap clean EXIT
+          say() { echo "$(date -u +%H:%M:%S) $*"; }
+
+          say "1. a search that failed for the last time goes back (one transaction, so the worker never sees the job)"
+          B=$(q "insert into public.challenges (code, owner_id, title, problem_text, status, is_demo) select 'BACKDEMO', owner_id, 'Sample: a search that fails', 'Sample', 'scouting', true from public.challenges where code = 'CH001' and is_demo;
+            update public.jobs set status = 'failed', error = 'sample' where kind = 'challenge.scout' and status = 'queued' and payload ->> 'challenge_id' = (select id::text from public.challenges where code = 'BACKDEMO');
+            select status from public.challenges where code = 'BACKDEMO'" | jq -r '.[0].status'); say "scouting -> $B"; [ "$B" = briefed ] || exit 1
+
+          say "2. two sealed bids"
+          cat > /tmp/bids.sql <<'EOF'
+          with c as (insert into public.challenges (code, owner_id, org_id, title, problem_text, budget_band, status, market_low, market_high, is_demo)
+            select 'BIDDEMO', owner_id, org_id, 'Sample: camera inspection rejects good solder joints',
+              'Our camera inspection marks about 8% of good boards as faulty and two people check them by hand. We have 40,000 labelled images. We want a model next to the line that halves the false alarms and lets no real defect through.',
+              'RM 50k - 150k', 'invited', 45000, 75000, true from public.challenges where code = 'CH001' and is_demo returning id, owner_id),
+          b as (insert into public.challenge_briefs (challenge_id, brief_summary, domain, keywords, deliverables, track_research, track_partner, track_open)
+            select id, 'Halve the false alarms of a solder joint camera inspection without missing a real defect. 40,000 labelled images are available.', 'electronics manufacturing',
+              array['computer vision', 'solder joint', 'defect detection'], array['trained model', 'line integration', 'performance report'], 90, 70, 40 from c),
+          k as (insert into public.candidates (code, challenge_id, solver_type, expert_id, rank, score, is_demo)
+            select 'BIDDEMO-' || e.code, c.id, 'expert', e.id, 1, 80, true from c, public.experts e where e.code in ('DX01', 'DX02') and e.claimed_by is not null returning id),
+          i as (insert into public.invitations (candidate_id, selected, sent_at, guardian_result) select id, true, now(), 'ok' from k)
+          select id, owner_id from c
+          EOF
+          read -r CH ME < <(q "$(cat /tmp/bids.sql)" | jq -r '.[0] | "\(.id // "") \(.owner_id // "")"'); [ -n "$ME" ] || { echo "no sample problem"; exit 1; }
+          me() { q "select set_config('request.jwt.claims', '{\"sub\":\"$ME\",\"role\":\"authenticated\"}', true), set_config('request.jwt.claim.sub', '$ME', true); $1"; }
+          cand() { q "select k.id from public.candidates k join public.experts e on e.id = k.expert_id where k.challenge_id = '$CH' and e.code = '$1'" | jq -r '.[0].id // empty'; }
+          K1=$(cand DX01); K2=$(cand DX02); [ -n "$K1" ] && [ -n "$K2" ] || { echo "DX01 and DX02 have no demo owner: run demo_negotiation once"; exit 1; }
+          bid() { q "select public.bridge_submit_bid('$1', '{\"approach\": \"$2\", \"weeks\": $3, \"cost_rm\": $4, \"team\": \"1 expert, 2 students\", \"ip_terms\": \"Factory owns the model\", \"payment_terms\": \"By milestone\", \"support_months\": 6}'::jsonb) as r" | jq -c '.[0].r | del(.proposal_id)'; }
+          bid "$K1" "Train a defect classifier on the labelled images, run it on a local GPU next to the line and send only unsure joints to people. Four weeks of pilot." 14 66000
+          bid "$K2" "Fine-tune a small open model on the flagged images and check it for two weeks beside the present inspection." 10 58000
+          st() { q "select status from public.challenges where id = '$CH'" | jq -r '.[0].status'; }; say "problem: $(st)"
+
+          say "3. the company compares them"
+          me "select public.challenge_compare('$CH')" > /dev/null
+          for i in $(seq 1 12); do sleep 10; s=$(st); [ "$s" = comparing ] || break; done; say "problem: $s"; [ "$s" = selecting ] || exit 1
+          q "select e.code, p.cost_rm, p.ai_score, jsonb_array_length(to_jsonb(p.ai_questions)) as questions from public.proposals p join public.candidates k on k.id = p.candidate_id join public.experts e on e.id = k.expert_id where p.challenge_id = '$CH' order by e.code" | jq -c '.[]'
+
+          say "4. a counter-offer, and the solver accepts it"
+          P1=$(q "select id from public.proposals where candidate_id = '$K1'" | jq -r '.[0].id')
+          q "select public.bridge_client_counter('$CH', '$P1', 62000, null, 'Sample')" > /dev/null; say "problem: $(st)"
+          q "select public.bridge_respond_counter('$K1', 'accept')" > /dev/null
+          q "select cost_rm, counter_status from public.proposals where id = '$P1'" | jq -c '.[0]'
+
+          say "5. the agents talk price (target 45,000, ceiling 60,000; no agent may accept)"
+          me "select public.start_negotiation('$CH', 45000, 60000)" > /dev/null
+          for i in $(seq 1 15); do sleep 10; j=$(q "select status, left(coalesce(error, ''), 200) as error from public.jobs where kind = 'offers.negotiate' and payload ->> 'challenge_id' = '$CH' order by created_at desc limit 1" | jq -r '.[0] | "\(.status) \(.error)"'); case "$j" in done*|failed*) break;; esac; done; say "job: $j"
+          q "select e.code, o.round, o.side, o.price_rm, o.status, o.refusal from public.offers o join public.candidates k on k.id = o.candidate_id join public.experts e on e.id = k.expert_id where o.challenge_id = '$CH' order by e.code, o.created_at" | jq -c '.[]'
+          O=$(q "select id from public.offers where challenge_id = '$CH' and side = 'solver' and status = 'open' order by price_rm limit 1" | jq -r '.[0].id // empty'); [ -n "$O" ] || { echo "no open offer"; exit 1; }
+
+          say "6. the person at the company accepts an offer: it becomes the bid; then chooses it"
+          me "select public.respond_offer('$O', 'accept')" | jq -c '.[0].respond_offer | {status}'
+          P=$(q "select p.id, p.cost_rm, o.price_rm from public.offers o join public.proposals p on p.candidate_id = o.candidate_id where o.id = '$O'" | tee /tmp/deal.json | jq -r '.[0].id'); jq -c '.[0] | {bid_now: .cost_rm, agreed: .price_rm}' /tmp/deal.json
+          q "select public.bridge_client_accept('$CH', '$P')" > /dev/null; say "problem: $(st)"
+          for i in $(seq 1 12); do sleep 10; m=$(q "select status, jsonb_array_length(coalesce(milestones, '[]'::jsonb)) as milestones from public.engagements where challenge_id = '$CH'" | jq -c '.[0]'); case "$m" in *'"milestones":0'*) ;; *) break;; esac; done; say "project: $m"
+          q "select agent, status, left(coalesce(note, ''), 160) as note from public.agent_runs where challenge_id = '$CH' order by started_at" | jq -c '.[]'
+          case "$m" in *'"milestones":0'*) exit 1;; esac
 
       - name: Demo partner hunt (a sample problem, through the cron worker, started as its owner would)
         if: ${{ inputs.demo_hunt == 'run' || inputs.demo_hunt == 'clean' }}
