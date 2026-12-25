@@ -7,9 +7,12 @@
 // on two agent-style requests (a company brief, a hackathon question): did it stream, and did it call the right tool?
 // {"raw":[{"provider":"groq","body":{…}}]} sends that body to the provider's chat endpoint and returns the reply as it came,
 // with the rate-limit headers: how a provider's own tools (web search) answer, before code relies on them.
+// {"embed_check":true} embeds the stored expert texts (public profiles) with Cloudflare bge-m3 and compares them with the
+// stored ILMU vectors: may one stand in for the other? Reads only.
 import { createLlm, LlmError } from "../_shared/llm/router.ts";
 import { SupabaseStore } from "../_shared/llm/store.ts";
 import { createImage, IMAGE_MODELS, toB64 } from "../_shared/llm/image.ts";
+import { compareVectors } from "../_shared/llm/embed_check.ts";
 import { handleAgentLlm } from "../_shared/agent_llm.ts";
 import { CHAINS, EMBED_CHAIN, M, type ModelRef, PROVIDERS, type ProviderId } from "../_shared/llm/config.ts";
 
@@ -23,9 +26,11 @@ Deno.serve(async (req) => {
   const llm = createLlm({ store: new SupabaseStore(url, key), env });
   const out: Record<string, unknown>[] = [];
   const why = (e: unknown) => e instanceof LlmError ? e.attempts : String(e);
-  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean; try?: ModelRef[]; image?: boolean; agent_try?: ModelRef[]; raw?: { provider: ProviderId; body: Record<string, unknown> }[] };
+  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean; try?: ModelRef[]; embed_check?: boolean; image?: boolean; agent_try?: ModelRef[]; raw?: { provider: ProviderId; body: Record<string, unknown> }[] };
   if (opts.raw?.length) return Response.json(await rawTry(opts.raw.filter((r) => r && r.provider in PROVIDERS).slice(0, 4), env));
   if (opts.agent_try?.length) return Response.json(await agentTry(opts.agent_try.filter((m) => m && m.provider in PROVIDERS), url, key, env));
+
+  if (opts.embed_check) return Response.json([await embedCheck(llm.embed, url, key)]);
 
   const tryList = (opts.try ?? []).filter((m) => m && m.model && m.provider in PROVIDERS);
   for (const m of tryList.length ? tryList : opts.all ? Object.values(M) : TARGETS) {
@@ -73,6 +78,20 @@ Deno.serve(async (req) => {
 
   return Response.json(out);
 });
+
+/** Cloudflare's bge-m3 against the stored ILMU bge-m3 vectors, on the same expert texts. */
+async function embedCheck(embed: ReturnType<typeof createLlm>["embed"], url: string, key: string) {
+  const m = { provider: "cloudflare", model: "@cf/baai/bge-m3", dims: 1024, column: "embedding_bge" } as const;
+  try {
+    const res = await fetch(`${url}/rest/v1/expert_embeddings?select=fingerprint,embedding_bge&embedding_bge=not.is.null&order=expert_id&limit=40`,
+      { headers: { apikey: key, authorization: `Bearer ${key}` } });
+    if (!res.ok) throw new Error(`stored vectors: HTTP ${res.status}`);
+    const rows = await res.json() as { fingerprint: string; embedding_bge: string }[];
+    const r = await embed({ texts: rows.map((x) => x.fingerprint), models: [m], ctx: { agent: "llm_ping" } });
+    const c = compareVectors(r.vectors, rows.map((x) => JSON.parse(x.embedding_bge)));
+    return { provider: m.provider, model: m.model, ok: c.compatible, dims: r.dims, reply: JSON.stringify(c) };
+  } catch (e) { return { provider: m.provider, model: m.model, ok: false, why: e instanceof LlmError ? e.attempts : String(e) }; }
+}
 
 /** One request as given; long replies are cut, keys never leave the function. */
 async function rawTry(list: { provider: ProviderId; body: Record<string, unknown> }[], env: (n: string) => string | undefined) {
