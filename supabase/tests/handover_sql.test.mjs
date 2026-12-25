@@ -65,4 +65,9 @@ check('one is due: not the future one, not one for a closed registration', due.l
 check('never twice', (await as('server', `select * from take_due_reminders()`)).rows.length === 0);
 await as('server', `select release_reminder($1)`, [due[0].id]);
 check('a failed mail comes back', (await as('server', `select * from take_due_reminders()`)).rows.length === 1);
+// ---- links in mails (20261225700000) ----
+check('mails link to the current website', (await one(`select value from app_settings where key = 'site_url'`)).value === 'https://moyu0717.github.io/industrybridge-platform/');
+await db.query(`update app_settings set value = 'https://example.test/' where key = 'site_url'`);
+await db.exec(fs.readFileSync(path.join(dir, '20261225700000_mail_links.sql'), 'utf8'));
+check('an address set by hand stays', (await one(`select value from app_settings where key = 'site_url'`)).value === 'https://example.test/');
 done();
