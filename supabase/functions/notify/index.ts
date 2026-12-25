@@ -2,10 +2,11 @@
 //
 //   POST /functions/v1/notify  { "type": "submission_receipt", "submission_id": "<uuid>" }
 //   POST /functions/v1/notify  { "type": "new_programs" }
+//   POST /functions/v1/notify  { "type": "reminders" }
 //
-// The first is called by the database trigger on new submissions, the second by pg_cron once a day (both pg_net).
+// The first is called by the database trigger on new submissions, the other two by pg_cron once a day (all pg_net).
 // It takes nothing but the id, re-reads everything with the service role and skips what was already sent (email_log,
-// program_alerts), so calling it again (or by hand) can never spam anyone.
+// program_alerts, reminders.sent_at), so calling it again (or by hand) can never spam anyone.
 // Deploy with --no-verify-jwt: the trigger sends no JWT, and the endpoint reveals nothing.
 import { admin, esc, sendEmail } from '../_shared/email.ts';
 import { type Due, newProgramsEmail } from '../_shared/new_programs.ts';
@@ -20,6 +21,7 @@ Deno.serve(async req => {
 
   if (body.type === 'submission_receipt') return json(await submissionReceipt(String(body.submission_id ?? '')));
   if (body.type === 'new_programs') return json(await newPrograms());
+  if (body.type === 'reminders') return json(await reminders());
   return json({ ok: false, error: 'unknown type' }, 400);
 });
 
@@ -87,4 +89,28 @@ async function newPrograms() {
     else if (res.error) { failed++; await db.rpc('release_program_alerts', { p_user: u.user_id, p_programs: u.programs.map(p => p.id) }); }
   }
   return { ok: true, people: (data ?? []).length, sent, failed };
+}
+
+// ---------- "Remind me": one email per reminder on its day ----------
+async function reminders() {
+  const db = admin();
+  const { data, error } = await db.rpc('take_due_reminders', { p_limit: 40 });   // marks them as sent; a failed one is put back
+  if (error) { console.error(error.message); return { ok: false, error: 'could not read who is due' }; }
+  const { data: s } = await db.from('app_settings').select('value').eq('key', 'site_url').maybeSingle();
+  const site = String(s?.value ?? 'https://neohxy.github.io/industrybridge-prototype/').replace(/\/?$/, '/');
+  let sent = 0, failed = 0;
+  for (const r of (data ?? []) as { id: string; email: string; full_name: string | null; program_id: string; code: string | null; program: string; closes: string }[]) {
+    const link = `${site}index.html#p-${(r.code ?? r.program_id).toLowerCase()}`;
+    const day = new Date(r.closes + 'T00:00:00+08:00').toLocaleDateString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'long' });
+    const res = await sendEmail({
+      to: r.email, toName: r.full_name ?? undefined, kind: 'reminder', ref: `reminder:${r.id}`,
+      subject: `Reminder: registration for ${r.program} closes on ${day}`,
+      text: `You asked us to remind you.\n\n${r.program}\nRegistration closes on ${day}.\n${link}\n\n— IndustryBridge`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;color:#1b1f17"><p>You asked us to remind you.</p>
+        <p><b>${esc(r.program)}</b><br>Registration closes on ${esc(day)}.</p><p><a href="${esc(link)}">Open the competition</a></p></div>`,
+    }, db);
+    if (res.sent) sent++;
+    else if (res.error) { failed++; await db.rpc('release_reminder', { p_id: r.id }); }
+  }
+  return { ok: true, due: (data ?? []).length, sent, failed };
 }

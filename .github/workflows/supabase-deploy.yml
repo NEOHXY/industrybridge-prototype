@@ -36,6 +36,10 @@ jobs:
           node jira_bridge_sql.test.mjs
           node partner_hunt_sql.test.mjs
           node funding_sql.test.mjs
+          node event_scout_sql.test.mjs
+          node handover_sql.test.mjs ../migrations
+          node offers.test.mjs ../migrations
+          node engagement_sql.test.mjs ../migrations
           node mcp.test.mjs
 
   deploy:

@@ -110,10 +110,27 @@ check('the accept records who and when', !!(await one(`select decided_by, decide
 check('no more offers after an accept in that thread', /already accepted/.test((await offer('server', K.s08, 'solver', 60000)).err ?? ''));
 check('an accepted offer cannot be answered again', /no longer open/.test((await respond('s08', c4.offer_id, 'decline')).err ?? ''));
 
+// ---------- the accepted price is the bid ----------
+const bidOf = k => one(`select cost_rm, status, approach from proposals where candidate_id = $1`, [k]);
+const b8 = await bidOf(K.s08);
+check('the accepted price is the bid price, without bidding again', +b8.cost_rm === 56500 && b8.status === 'submitted' && !!b8.approach);
+check('the invitation counts as answered', (await one(`select response from invitations where candidate_id = $1`, [K.s08])).response === 'interested');
+
 // ---------- decline and withdraw ----------
 check('an agent may decline the other side offer', (await respond('server', o2.offer_id, 'decline')).status === 'declined');
 check('the expert cannot withdraw the client offer', /only withdraw your own/.test((await respond('s03', (await offer('server', K.s03, 'client', 41000, 'procurement')).offer_id, 'withdraw')).err ?? ''));
 check('the expert withdraws their own offer', (await respond('s03', (await offer('s03', K.s03, 'solver', 47000)).offer_id, 'withdraw')).status === 'withdrawn');
+
+// ---------- an earlier bid takes the agreed price; a declined invitation ends its talk ----------
+await db.query(`insert into proposals (challenge_id, candidate_id, approach, cost_rm, weeks, team, ip_terms) values ($1, $2, 'Our plan', 52000, 9, 'Two', 'Ours')
+  on conflict (candidate_id) do update set approach = 'Our plan', cost_rm = 52000, weeks = 9, status = 'submitted'`, [CH, K.s03]);
+const o9 = await offer('s03', K.s03, 'solver', 47500);
+check('the client accepts', (await respond('c01', o9.offer_id, 'accept')).status === 'accepted');
+const b3 = await one(`select cost_rm, weeks, approach from proposals where candidate_id = $1`, [K.s03]);
+check('the bid keeps its plan and takes the agreed price', +b3.cost_rm === 47500 && b3.weeks === 9 && b3.approach === 'Our plan');
+const o10 = await offer('s02', K.s02, 'solver', 51000);
+await db.query(`select public.bridge_respond($1, 'declined', 'No time')`, [K.s02]);
+check('a declined invitation leaves no offer to accept', (await one(`select status from offers where id = $1`, [o10.offer_id])).status === 'withdrawn');
 
 // ---------- closed challenges take no offers; set_my_floor(null) clears ----------
 await db.query(`update challenges set status = 'closed' where id = $1`, [CH]);
