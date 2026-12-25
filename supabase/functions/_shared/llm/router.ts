@@ -6,7 +6,7 @@
 // - caches by prompt hash; logs every attempt to ai_calls
 
 import {
-  ALWAYS_CONFIDENTIAL, chainFor, confidentialOk, EMBED_CHAIN, EmbedModel, JobClass, ModelRef, PROVIDERS, ROUTER,
+  ALWAYS_CONFIDENTIAL, callExtra, chainFor, confidentialOk, EMBED_CHAIN, EmbedModel, JobClass, ModelRef, PROVIDERS, ROUTER, seatChain,
 } from "./config.ts";
 import type { RouterStore } from "./store.ts";
 import { extractJson, Schema, validate } from "./validate.ts";
@@ -29,6 +29,8 @@ export interface LlmRequest {
   maxTokens?: number;
   /** Replaces the class chain, e.g. one jury judge's model plus substitutes. */
   models?: ModelRef[];
+  /** A seat on the jury: its own Nebius model goes in front of `models` while Nebius leads (JURY_NEBIUS). */
+  seat?: string;
   /** Per-call timeout (ms); vision calls need longer than the 20 s default. */
   timeoutMs?: number;
   /** Cache the answer: true = keep forever (demo runs), or a TTL in ms. */
@@ -157,7 +159,7 @@ export function createLlm(rawDeps: RouterDeps) {
       messages,
       temperature: req.temperature ?? (req.schema ? 0.2 : 0.7),
     };
-    if (req.maxTokens) body.max_tokens = req.maxTokens;
+    Object.assign(body, callExtra(p, req.maxTokens));
     if (req.schema && p.jsonMode) body.response_format = { type: "json_object" };
 
     const ctl = new AbortController();
@@ -265,7 +267,8 @@ export function createLlm(rawDeps: RouterDeps) {
 
   async function llm(req: LlmRequest): Promise<LlmResult> {
     const confidential = !!req.confidential || ALWAYS_CONFIDENTIAL.includes(req.jobClass);
-    const chain = req.models ?? chainFor(req.jobClass, deps.env);
+    const base = req.models ?? chainFor(req.jobClass, deps.env);
+    const chain = req.seat ? seatChain(req.seat, base, deps.env) : base;
     if (!chain?.length) throw new Error(`unknown job class ${req.jobClass}`);
 
     const messages: Msg[] = [

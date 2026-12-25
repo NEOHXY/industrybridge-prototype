@@ -45,7 +45,7 @@ await db.query(`insert into mentor_invites (program_id, mentor_id, status) value
 const EXP = (await one(`insert into experts (name, claimed_by) values ('Dr. Choo', $1) returning id`, [P.expert])).id;
 const EXP2 = (await one(`insert into experts (name) values ('Dr. Other') returning id`)).id;
 await db.query(`insert into experts (name, hidden) values ('Dr. Hidden', true)`);
-await db.query(`insert into expert_contacts (expert_id, email) values ($1, 'choo@utem.edu.my')`, [EXP]);
+await db.query(`insert into expert_contacts (expert_id, email) values ($1, 'expert@example.test')`, [EXP]);
 const PTN = (await one(`insert into partners (company, claimed_by) values ('Visynamics', $1) returning id`, [P.partner])).id;
 const PTN2 = (await one(`insert into partners (company) values ('Other Sdn Bhd') returning id`)).id;
 const CH = (await one(`insert into challenges (code, owner_id, title, problem_text, status) values ('CH001', $1, 'Cracked chips', 'x', 'receiving') returning id`, [P.client])).id;

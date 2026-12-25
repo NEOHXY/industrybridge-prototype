@@ -41,6 +41,8 @@ jobs:
           node offers.test.mjs ../migrations
           node engagement_sql.test.mjs ../migrations
           node step_back_sql.test.mjs ../migrations
+          node ask_by_phone_sql.test.mjs ../migrations
+          node watch_jury_sql.test.mjs ../migrations
           node mcp.test.mjs
 
   deploy:

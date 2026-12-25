@@ -19,6 +19,15 @@ export interface Provider {
   jsonMode: boolean;
   /** Gets confidential work only while this env var is "on" (Nebius keeps prompts unless Zero Data Retention is on). */
   confidentialEnv?: string;
+  /** Sent with every call to this provider. */
+  extra?: Record<string, unknown>;
+  /** Added to max_tokens: a model that thinks first spends its answer's tokens on thinking. */
+  thinkRoom?: number;
+}
+
+/** The part of a call that depends on the provider: its own fields, and room to think. */
+export function callExtra(p: Provider, maxTokens?: number, cap = Infinity): Record<string, unknown> {
+  return { ...p.extra, ...(maxTokens ? { max_tokens: Math.min(maxTokens, cap) + (p.thinkRoom ?? 0) } : {}) };
 }
 
 export const PROVIDERS: Record<ProviderId, Provider> = {
@@ -29,7 +38,9 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
   mistral:    { id: "mistral",    baseUrl: "https://api.mistral.ai/v1",                                keyEnv: "MISTRAL_API_KEY",    trainsOnData: true,  rpm: 60, rpd: 5000, jsonMode: true },
   // Nebius Token Factory (Nebius AI Builder Hackathon): called directly, never through a third-party router.
   // Does not train on prompts, but stores them unless Zero Data Retention is on: set NEBIUS_ZDR=on only after turning ZDR on.
-  nebius:     { id: "nebius",     baseUrl: "https://api.tokenfactory.nebius.com/v1",                   keyEnv: "NEBIUS_API_KEY",     trainsOnData: false, rpm: 60, rpd: 20000, jsonMode: true, confidentialEnv: "NEBIUS_ZDR" },
+  nebius:     { id: "nebius",     baseUrl: "https://api.tokenfactory.nebius.com/v1",                   keyEnv: "NEBIUS_API_KEY",     trainsOnData: false, rpm: 60, rpd: 20000, jsonMode: true, confidentialEnv: "NEBIUS_ZDR",
+    // Our questions are short and need an answer in seconds. "none" is in the API's list of values; a model that thinks anyway still has room to answer.
+    extra: { reasoning_effort: "none" }, thinkRoom: 2000 },
   openrouter: { id: "openrouter", baseUrl: "https://openrouter.ai/api/v1",                             keyEnv: "OPENROUTER_API_KEY", trainsOnData: true,  rpm: 20, rpd: 50, jsonMode: true },
 };
 
@@ -65,9 +76,13 @@ export const M = {
   gemLite:   { provider: "gemini", model: "gemini-3.5-flash-lite" },  // 2.5 models are closed to new users
   gemFlash:  { provider: "gemini", model: "gemini-3.5-flash", rpm: 5, rpd: 250 },
   orFree:    { provider: "openrouter", model: "google/gemma-4-31b-it:free" },
-  /** Nebius Token Factory. Ids from nebius.com model pages (12-23); llm-ping {"list":true} confirms them once the key is set. */
+  /** Nebius Token Factory. Ids from its public model list (12-25); llm-ping {"list":true} confirms them once the key is set. */
   nbSuper:   { provider: "nebius", model: "nvidia/Nemotron-3.5-Super-VL" },     // NVIDIA bonus prize model; reads images too
   nbLight:   { provider: "nebius", model: "nvidia/Nemotron-3_5-Lightning" },
+  nbUltra:   { provider: "nebius", model: "nvidia/Nemotron-3-Ultra-550b-a55b" },
+  nbDeep:    { provider: "nebius", model: "deepseek-ai/DeepSeek-V4.1-Flash-1017" },
+  nbQwen:    { provider: "nebius", model: "Qwen/Qwen3.8-27B" },
+  nbGlm:     { provider: "nebius", model: "zai-org/GLM-5.3-Flash" },
   // Mistral: the account has no free API plan (402), so no chain uses it (celine, 12-12).
 } satisfies Record<string, ModelRef>;
 
@@ -80,7 +95,7 @@ export const CHAINS: Record<JobClass, ModelRef[]> = {
   "ib:design":       [M.gemFlash, M.groqBig, M.gemLite, M.cfBig],
   "ib:redteam":      [M.orFree, M.groqQwen, M.cfBig],
   // Llama 3.2 vision needs a licence "agree" on the account first: not used (llm-ping 12-12).
-  "ib:vision":       [M.gemLite, M.cfGemma, M.gemFlash],
+  "ib:vision":       [M.gemLite, M.cfGemma, M.gemFlash, M.groqQwen],   // qwen3.8 on Groq reads pictures too (tried 12-25); 7,000 tokens a minute
   // Visitors' chats can hold a company's brief, so only providers that do not train on data (agent-llm checks again).
   // Each Groq model has its own per-minute token budget (8K on gpt-oss-120b), and agent calls carry tool schemas and
   // history, so a busy minute moves down the chain instead of failing (live test 12-13).
@@ -135,6 +150,20 @@ export const JURY: Record<string, ModelRef[]> = {
   local_relevance: [M.ilmuBig, M.cfBig, M.groqBig],
   chair:           [M.groqBig, M.cfBig, M.ilmuBig],
 };
+
+/**
+ * The same jury on Nebius Token Factory (NEBIUS_PRIMARY=on): five makers' models, so that the judges do not share one
+ * model's habits, and the largest one in the chair. The models above stay behind them as substitutes. A private entry
+ * goes to Nebius only with NEBIUS_ZDR=on. The Malaysian judge stays on ILMU, a Malaysian model.
+ */
+export const JURY_NEBIUS: Partial<Record<string, ModelRef>> = {
+  sponsor: M.nbDeep, technical: M.nbQwen, ux: M.nbSuper, social_impact: M.nbGlm, chair: M.nbUltra,
+};
+/** A seat's models: its Nebius model in front when Nebius leads. */
+export function seatChain(seat: string, base: ModelRef[], env: (n: string) => string | undefined): ModelRef[] {
+  const lead = env("NEBIUS_PRIMARY") === "on" ? JURY_NEBIUS[seat] : undefined;
+  return lead ? [lead, ...base.filter((m) => m.model !== lead.model)] : base;
+}
 
 /**
  * ib:embed (8.8): Gemini first (768 dims, column `embedding`), then ILMU bge-m3

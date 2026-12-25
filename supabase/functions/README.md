@@ -9,7 +9,7 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `_shared/llm/store.ts` | `SupabaseStore` (ai_calls, ai_cache over PostgREST) and `MemoryStore` for tests |
 | `_shared/agents/framework.ts` | `runWorker()`: claim jobs → run agent → `agent_runs`; retries with backoff (3 attempts); "waiting for quota" requeues without using an attempt |
 | `_shared/agents/registry.ts` | job kind → agent. Only `dummy.echo` for now; #15 / #16 add the real agents |
-| `_shared/agents/jury.ts` | `jury.panel` job (#16): 5 judges score alone, debate once, chair writes consensus + dissent; consensus saved in `scores` (source `ai`, advisory), full record in `ai_jury_reviews`. Organiser starts it with `select request_jury('<submission id>')`. Private submissions (`is_public = false`, the default) never go to Gemini/OpenRouter |
+| `_shared/agents/jury.ts` | `jury.panel` job (#16): 5 judges score alone, debate once, chair writes consensus + dissent; consensus saved in `scores` (source `ai`, advisory), full record in `ai_jury_reviews`. Organiser starts it with `select watch_jury('<submission id>')`, which also gives a run to watch and to turn judges off (`_shared/watch.ts`), or with `request_jury`. Each seat has a Nebius model of its own while `NEBIUS_PRIMARY=on` (`JURY_NEBIUS`). Private submissions (`is_public = false`, the default) never go to Gemini/OpenRouter |
 | `_shared/agents/program_designer.ts` | `program.design` job (#16): one line → plan, milestones, rubric, poster copy, outreach EN + BM, saved to `ai_plans.draft` part by part; past Malaysian hackathons from `hackathon_library` for grounding; invented amounts/dates flagged in `draft.warnings`. Organiser: `select request_program_design('…')`, then `select create_program_from_plan('<plan id>')` makes a draft program (dates and prize left empty) |
 | `_shared/agents/poster.ts` | `poster.design` job (#16, plan 8.7.4): art_director brief (headline, palette, one of 5 templates, scene) → 3 code-drawn backgrounds (`poster/backgrounds.js` styles) → status `ready`, step `pick`, with `layers.facts` from the database. Optional `request_ai_backgrounds(id)`: FLUX.2 klein text-free scenes, vision QA rejects drawn text (max 6 draws). Organiser picks in `poster/preview.html?poster=<id>` (`choose_poster(id, draft, template)`; an AI pick gets a Phoenix final), then `approve_poster(id)`. All words are HTML from `poster/templates.js`. Images in the public Storage bucket `posters` |
 | `_shared/agents/bridge.ts` | Bridge Match agents (#15, plan 8.1): a challenge status change queues the step's job (trigger in `20261212300100_bridge_agents.sql`). `challenge.brief` Scoper + Router (brief, 3 route scores, recommendation, market range checked against the budget band) · `challenge.scout` Matchmaker (pgvector `mcp_search_experts` + `mcp_search_partners`, 5 fit scores with caps in code, evidence from the database) · `challenge.invite` Guardian (opted out, invited in the last 7 days, no contact: code rules) + Messenger (one call drafts every email, ≤120 words, company name removed for invite-only challenges, signed Bid Room + opt-out links, `sendEmail`) · `challenge.compare` Proposal Analyst (score, strengths, gaps, questions, summary → `selecting`) · `project.start` Project Planner (4–5 milestones inside the bid's weeks, payments add to 100%). All model calls are confidential. Client steps: `challenge_brief`, `challenge_scout`, `challenge_invite(id, track, candidate ids)`, `challenge_compare` |
@@ -24,6 +24,7 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `jobs-worker/` | Edge Function pg_cron calls every minute |
 | `llm-ping/` | one test call per provider, both embedding models, and a Brevo key check (the #4 test) |
 | `agent-llm/` | default router for the browser agent network (`/agents/`): OpenAI-compatible, no key for visitors, non-training providers only, per-visitor limits (T2.1, #23) |
+| `photo-brief/` + `_shared/photo_brief.ts` | a photo of a problem → the first draft of its text, by three agents (Looker, Writer, Checker). No login, 10 photos per visitor and day, nothing saved. `GET` says if it is ready: a model that may see confidential pictures has a key ([docs/nebius.md](https://github.com/Moyu0717/industrybridge-ultra/blob/main/docs/nebius.md)) |
 | `_shared/agents/embed_experts.ts` | `embed.experts` job (#11): embeds new or changed experts through `llm.embed` (ib:embed: Gemini 768 → ILMU bge-m3 1024 in `embedding_bge`) |
 | `jira-bridge/` + `_shared/jira_bridge.ts` | a Jira Automation rule sends one work item here (header `x-ib-jira-token`) → an invite-only challenge, the Scoper starts; also the shortlist and invitations behind the signed client link. With `challenge` in the body it links a work item that Jira made from a website challenge (`jira.create` job). Rules: migrations `20261223100100_jira_bridge.sql`, `20261223100200_jira_send.sql`, tests `jira_bridge.test.ts` and `jira_bridge_sql.test.mjs` |
 | `_shared/agents/jira_notify.ts` | `jira.notify` job: brief, shortlist, invitations, bids, questions, comparison, choice and plan go to the client's "Incoming webhook" rule in Jira as a comment and a stage label. No AI call; text from others is stripped of links and smart values |
@@ -70,10 +71,27 @@ cd supabase/tests && node llm_router_sql.test.mjs ../migrations   # claim_jobs, 
 
 ## voice (phone line, Twilio Voice AI Hackathon)
 
-`voice` answers calls to the IndustryBridge phone number with Twilio ConversationRelay. Logic: `_shared/voice.ts`, tests: `tests/voice.test.ts`.
+Two directions, one function. Somebody calls us: the hotline (`_shared/voice.ts`). A company asks us to call a solver on its shortlist: "Ask by phone" (`_shared/ask_call.ts`, `_shared/phone_out.ts`). What it does and does not do: [phone/README.md](https://github.com/Moyu0717/industrybridge-ultra/blob/main/phone/README.md). Tests: `tests/voice.test.ts`, `tests/ask_call.test.ts`, `../tests/ask_by_phone_sql.test.mjs`.
 
-- Twilio number → Voice configuration → "A call comes in": Webhook, `https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/voice`, HTTP POST.
-- Secret `TWILIO_AUTH_TOKEN` (Twilio console → Account info). Every webhook is checked with `X-Twilio-Signature`; the WebSocket only starts a session with the per-call token from that TwiML.
-- Answers go through agent-llm's code in process (Nebius first when `NEBIUS_PRIMARY=on`, then the free non-training models), with five read-only MCP tools: search_programs, get_program, search_library, search_experts, search_partners. The phone line never writes.
-- `voice_calls` (migration `20261223400100_voice_calls.sql`) keeps each call's conversation so a dropped socket reconnects into the same call. The phone number is stored only as a one-way hash. Limits: 40 turns per call, 10 calls per number per day.
-- Optional `VOICE_LANGUAGE` (default `en-US`), set with the setup workflow's `switches` input. Pressing 0 ends the call.
+Set up, once:
+
+1. Migrations `20261223400100_voice_calls.sql`, `20261223400200_watch_runs.sql`, `20261223400300_ask_by_phone.sql`.
+2. Twilio number → Voice configuration → "A call comes in": Webhook, `https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/voice`, HTTP POST. ConversationRelay has to be allowed in the Twilio account; a trial account does not have it.
+3. Function secrets:
+
+| Secret | For |
+| --- | --- |
+| `TWILIO_AUTH_TOKEN` | checks every request from Twilio (`X-Twilio-Signature`), and signs our own requests |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_NUMBER` | calling out. Without them only the hotline works |
+| `DEMO_PHONES` | the phones of our own team, separated by commas. As long as `DEMO_MODE` is not `false`, every outgoing call goes to one of them. Empty: nobody can be called |
+| `VOICE_LANGUAGE` | optional, default `en-US` |
+
+4. `app_settings` row `phone_line` = the number, like `+60 3-1234 5678`. The website shows the number, "Ask by phone" and the "Phone calls" card only after that.
+
+What it keeps to:
+
+- The WebSocket only starts with the token of its call, made for that TwiML. A solver's call is only taken up when the call id is the one we dialled.
+- Answers go through agent-llm's code in process (Nebius first when `NEBIUS_PRIMARY=on`, then the free models that do not train), confidential jobs only to providers that may have them.
+- The hotline reads with five MCP tools and never writes. The caller's number is stored as a one-way hash. Limits: 40 turns per call, 10 calls per number per day. Pressing 0 ends the call.
+- `voice_calls` keeps the conversation of a call so that a dropped socket goes on. An outgoing call deletes it at the end.
+- `watch_runs` holds the lines for the panel: agent, step, model, time. Emails and long numbers are taken out before they are written, and only someone with the token of the run can read them.
