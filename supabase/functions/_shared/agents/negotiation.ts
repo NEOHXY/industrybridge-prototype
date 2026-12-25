@@ -19,16 +19,24 @@ export const OPEN_SPREAD = [1.08, 1.0, 0.94, 1.12, 0.97];
 /** A solver agent gives up this share of the gap after each counter. */
 export const SOLVER_CONCESSION = 0.5;
 
+/** With a sealed bid inside the market range the talks end about this far from it. */
+export const FAIR_STEP = 0.04;
+
 export const round500 = (x: number) => Math.max(500, Math.round(x / 500) * 500);
 
 export interface Limits { anchor: number; target: number; max: number }
 
+/** The market price range: from the brief, else from the budget band. */
+export function marketOf(ch: { market_low?: number | null; market_high?: number | null; budget_band?: string | null }) {
+  const b = band(ch.budget_band ?? null);
+  const high = Number(ch.market_high) || (b ? b[1] : 0) || 50000;
+  return { low: Number(ch.market_low) || (b ? b[0] : 0) || high * 0.7, high };
+}
+
 /** Anchor, target and ceiling from the company's private limits, then the market range, then the budget band. */
 export function limitsFor(ch: { market_low?: number | null; market_high?: number | null; budget_band?: string | null },
   own: { target_rm?: number | null; max_rm?: number | null } | null): Limits {
-  const b = band(ch.budget_band ?? null);
-  const high = Number(ch.market_high) || (b ? b[1] : 0) || 50000;
-  const low = Number(ch.market_low) || (b ? b[0] : 0) || high * 0.7;
+  const { low, high } = marketOf(ch);
   const max = Number(own?.max_rm) || high;
   const target = Math.min(Number(own?.target_rm) || low, max);
   return { anchor: high, target, max };
@@ -37,7 +45,7 @@ export function limitsFor(ch: { market_low?: number | null; market_high?: number
 /** The procurement agent's counter n (1-3) to the solver's last live price; null = close enough, recommend accepting. */
 export function counterPrice(l: Limits, lastSolver: number, n: number): number | null {
   const step = COUNTER_STEPS[Math.min(n, COUNTER_STEPS.length) - 1];
-  const c = round500(Math.min(l.target + (l.max - l.target) * step, l.max));
+  const c = Math.min(round500(l.target + (l.max - l.target) * step), l.max);
   if (c >= lastSolver * 0.98) return null;
   return c;
 }
@@ -47,6 +55,26 @@ export function solverReply(lastSolver: number, counter: number): number | null 
   const p = round500(lastSolver - (lastSolver - counter) * SOLVER_CONCESSION);
   if (p <= counter * 1.03) return null;
   return p;
+}
+
+const rmText = (n: number) => `RM ${n.toLocaleString("en-MY")}`;
+
+/** What the agents do with a sealed bid, and the one line that tells both people why. Only the market range is ever named.
+ *   above the market, or above what the company can pay: the company's agent bargains it down (room = its lowest and highest counter)
+ *   inside the market: a small step towards the middle, down by the company's agent or up by the solver's
+ *   below the market: the solver's agent asks for the low end of the market */
+export type BidPlan = { move: "down"; room: Limits; why: string } | { move: "up"; ask: number; why: string } | { move: "none" };
+export function planForBid(bid: number, market: { low: number; high: number }, l: Limits): BidPlan {
+  const mid = (market.low + market.high) / 2;
+  if (bid > market.high || bid > l.max) {
+    const max = Math.min(l.max, bid);
+    return { move: "down", room: { ...l, target: Math.min(l.target, max), max }, why: bid > market.high ? "Above market price" : "Above what the company planned" };
+  }
+  if (bid < market.low) return { move: "up", ask: Math.ceil(market.low / 500) * 500, why: "Below market price" };
+  if (bid > mid) return { move: "down", room: { ...l, target: bid * (1 - 2 * FAIR_STEP), max: bid }, why: "In the upper half of the market price" };   // they meet half way
+  const ask = Math.min(round500(bid * (1 + FAIR_STEP)), round500(mid));
+  if (ask > bid) return { move: "up", ask, why: "In the lower half of the market price" };
+  return { move: "none" };
 }
 
 const STOP = new Set(["the", "and", "for", "with", "our", "from", "that", "this", "into", "need", "help", "per", "are", "can"]);
@@ -140,7 +168,27 @@ export const negotiator: AgentDef = {
           p_weeks: weeks ? Math.max(1, Math.round(weeks)) : null, p_agent: side === "solver" ? who : "procurement",
         }) as { ok: boolean; status: string; reason: string | null };
 
-      // 1. the solver's agent opens (once): scope and note from the model, price from code
+      // a sealed bid is where the talks start; the market range decides which way they go
+      const [bid] = await ctx.db.select("proposals", `select=cost_rm,weeks&candidate_id=eq.${k.id}&status=eq.submitted`);
+      const sealed = Number(bid?.cost_rm) || 0;
+      const plan = sealed ? planForBid(sealed, marketOf(ch), lim) : null;
+      const room = plan?.move === "down" ? plan.room : lim;
+      if (sealed && !live("solver")) {
+        const r = await offer("solver", sealed, "The price of my owner's sealed bid.", undefined, Number(bid.weeks) || undefined);
+        await log(ctx, chId, who, r.ok ? `${name}'s agent starts from the sealed bid, RM ${sealed.toLocaleString("en-MY")}.`
+          : `${name}'s agent could not open an offer (${r.reason ?? r.status}).`);
+        t = await thread();
+        if (!r.ok) { results.push({ solver: name, done: "no opening" }); continue; }
+      }
+
+      // a bid that is low for the market: the solver's agent asks for more, once, and says why
+      if (plan?.move === "up" && t.filter((o) => o.status !== "refused").length === 1 && Number(live("solver")!.price_rm) === sealed) {
+        const r = await offer("solver", plan.ask, `${plan.why}, raised to ${rmText(plan.ask)}.`, undefined, Number(bid.weeks) || undefined);
+        await log(ctx, chId, who, r.ok ? `${plan.why}: ${name}'s agent asks for ${rmText(plan.ask)}.` : `${name}'s agent keeps the bid.`);
+        t = await thread();
+      }
+
+      // 1. without a bid the solver's agent opens (once): scope and note from the model, price from code
       if (!live("solver")) {
         let scope = "Scope to be agreed with the company.", note = "Opening offer from my owner's agent.", weeks = 8;
         try {
@@ -166,13 +214,16 @@ export const negotiator: AgentDef = {
       let outcome = "open";
       while (counters < MAX_COUNTERS) {
         const lastSolver = Number(live("solver")!.price_rm);
-        const c = counterPrice(lim, lastSolver, counters + 1);
+        // a price asked upwards is fine up to the ceiling; above it the company goes half way from the bid, so the ceiling stays private
+        const c = !plan || plan.move === "down" ? counterPrice(room, lastSolver, counters + 1)
+          : lastSolver > lim.max ? Math.max(sealed, Math.floor((sealed + lim.max) / 1000) * 500) : null;
         if (c === null) {
           outcome = "client should accept";
           await log(ctx, chId, "procurement", `${name}'s RM ${lastSolver.toLocaleString("en-MY")} is within the budget: recommending the company accepts it.`);
           break;
         }
-        const r = await offer("client", c, `Counter ${counters + 1} of ${MAX_COUNTERS} from the company's procurement agent.`);
+        const r = await offer("client", c, plan?.move === "down" ? `${plan.why}, asking for ${rmText(c)}.`
+          : plan ? `The company offers ${rmText(c)}.` : `Counter ${counters + 1} of ${MAX_COUNTERS} from the company's procurement agent.`);
         counters++;
         t = await thread();
         if (!r.ok && r.reason === "below_floor") {
@@ -181,13 +232,13 @@ export const negotiator: AgentDef = {
         }
         if (!r.ok) { outcome = r.reason ?? r.status; break; }
         await log(ctx, chId, "procurement", `Counter ${counters} to ${name}: RM ${c.toLocaleString("en-MY")}.`);
-        const reply = solverReply(lastSolver, c);
+        const reply = plan?.move === "up" ? null : solverReply(lastSolver, c);
         if (reply === null) {
           outcome = "solver should accept";
           await log(ctx, chId, who, `${name}'s agent recommends that its owner accepts RM ${c.toLocaleString("en-MY")}.`);
           break;
         }
-        const s2 = await offer("solver", reply, `My owner can do RM ${reply.toLocaleString("en-MY")} for the same scope.`);
+        const s2 = await offer("solver", reply, `${plan ? "Meeting half way" : "My owner can do"}${plan ? ": " : " "}${rmText(reply)} for the same scope.`);
         t = await thread();
         await log(ctx, chId, who, s2.ok ? `${name}'s agent answers RM ${reply.toLocaleString("en-MY")}.`
           : `${name}'s agent keeps its last offer.`);

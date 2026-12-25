@@ -11,6 +11,7 @@ import { NEGOTIATION_AGENTS } from "./negotiation.ts";
 import { JIRA_AGENTS } from "./jira_notify.ts";
 import { partnerHunt } from "./partner_hunt.ts";
 import { fundingWriter } from "./funding.ts";
+import { eventScout } from "./event_scout.ts";
 
 export const dummyEcho: AgentDef = {
   name: "dummy_echo",
@@ -39,4 +40,5 @@ export const AGENTS: Record<string, AgentDef> = {
   ...JIRA_AGENTS,
   "partner.hunt": partnerHunt,
   "funding.draft": fundingWriter,
+  "events.scout": eventScout,
 };

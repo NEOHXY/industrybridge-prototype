@@ -252,8 +252,9 @@ export const matchmaker: AgentDef = {
       const s = got.get(`S${i + 1}`) ?? got.get(String(i + 1));
       if (!s) return null;
       const f = fitScore(s, p);
-      const evidence = clip(s.evidence, 400) + (p.pubs.length ? ` ${p.type === "expert" ? "Papers" : "Projects"}: ${p.pubs.join("; ")}.` : "");
-      return { p, f, evidence, risks: clip(s.risks, 200) || null };
+      const named = (x: unknown, n: number) => clip(x, n).replace(new RegExp(`\\bS${i + 1}\\b`, "g"), p.name.replace(/\s*\([^)]*\)/g, ""));   // "S1" only means something in the prompt
+      const evidence = named(s.evidence, 400) + (p.pubs.length ? ` ${p.type === "expert" ? "Papers" : "Projects"}: ${p.pubs.join("; ")}.` : "");
+      return { p, f, evidence, risks: named(s.risks, 200) || null };
     }).filter((x): x is NonNullable<typeof x> => !!x && x.f.score >= 40);
 
     const kept = await ctx.db.rpc("challenge_clear_shortlist", { p_ch: c.id });
