@@ -433,6 +433,7 @@ jobs:
           me "select public.start_negotiation('$CH', 45000, 60000)" > /dev/null
           for i in $(seq 1 15); do sleep 10; j=$(q "select status, left(coalesce(error, ''), 200) as error from public.jobs where kind = 'offers.negotiate' and payload ->> 'challenge_id' = '$CH' order by created_at desc limit 1" | jq -r '.[0] | "\(.status) \(.error)"'); case "$j" in done*|failed*) break;; esac; done; say "job: $j"
           q "select e.code, o.round, o.side, o.price_rm, o.status, o.refusal from public.offers o join public.candidates k on k.id = o.candidate_id join public.experts e on e.id = k.expert_id where o.challenge_id = '$CH' order by e.code, o.created_at" | jq -c '.[]'
+          U=$(q "select count(*) as n from public.offers o join public.proposals p on p.candidate_id = o.candidate_id where o.challenge_id = '$CH' and o.status <> 'refused' and o.price_rm > p.cost_rm" | jq -r '.[0].n'); say "offers over the sealed bid: $U"; [ "$U" = 0 ] || exit 1
           O=$(q "select id from public.offers where challenge_id = '$CH' and side = 'solver' and status = 'open' order by price_rm limit 1" | jq -r '.[0].id // empty'); [ -n "$O" ] || { echo "no open offer"; exit 1; }
 
           say "6. the person at the company accepts an offer: it becomes the bid; then chooses it"

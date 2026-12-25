@@ -138,11 +138,11 @@ Deno.test("running again continues the threads instead of starting over", async 
   assert(w.offers.length >= n);
 });
 
-Deno.test("a sealed bid moves towards the market: up, down or a little, and never above the ceiling", () => {
+Deno.test("a sealed bid stays or goes down towards the market, and never up", () => {
   const m = marketOf({ market_low: 50000, market_high: 80000 }), l = { anchor: 80000, target: 45000, max: 70000 };
-  assertEquals(planForBid(48000, m, l), { move: "up", ask: 50000, why: "Below market price" });
-  assertEquals(planForBid(58000, m, l), { move: "up", ask: 60500, why: "In the lower half of the market price" });
-  assertEquals(planForBid(65000, m, l), { move: "none" });
+  assertEquals(planForBid(48000, m, l), { move: "keep", why: "already below the market price" });
+  assertEquals(planForBid(58000, m, l), { move: "keep", why: "already in the lower half of the market price" });
+  assertEquals(planForBid(65000, m, l), { move: "keep", why: "already in the lower half of the market price" });
   assertEquals(planForBid(68000, m, l).move, "down");
   for (const [bid, why] of [[90000, "Above market price"], [75000, "Above what the company planned"]] as const) {
     const p = planForBid(bid, m, l);
@@ -156,23 +156,26 @@ Deno.test("with a sealed bid the talks start at its price, and every move says w
   await run(w);
   const live = (k: string) => w.offers.filter((o) => o.candidate_id === k && o.status !== "refused");
   for (const [k, bid] of [["k-aina", 48000], ["k-lim", 60000], ["k-raj", 90000]] as const) assertEquals(live(k)[0].price_rm, bid, "the first offer is the bid");
-  assertEquals(live("k-aina").map((o) => [o.side, o.price_rm]), [["solver", 48000], ["solver", 50000]]);
-  assertEquals(live("k-aina")[1].note, "Below market price, raised to RM 50,000.");
-  assertEquals(live("k-lim").map((o) => o.price_rm), [60000, 62500]);
+  assertEquals(live("k-aina").map((o) => [o.side, o.price_rm, o.status]), [["solver", 48000, "open"]]);
+  assertEquals(live("k-aina")[0].note, "The price of my owner's sealed bid. It stays: already below the market price.");
+  assertEquals(live("k-lim").map((o) => o.price_rm), [60000]);
+  for (const [k, bid] of [["k-aina", 48000], ["k-lim", 60000], ["k-raj", 90000]] as const) assert(live(k).every((o) => o.price_rm <= bid), `${k}: no agent goes over the sealed bid`);
   const raj = live("k-raj");
   assert(raj.at(-1).price_rm < 80000 && raj.filter((o) => o.side === "client").every((o) => o.price_rm <= 70000 && /^Above market price, asking for RM /.test(o.note)), JSON.stringify(raj));
   assertEquals(w.prompts.length, 0, "a bid needs no opening text");
   assert(!/45,?000|70,?000/.test(w.offers.map((o) => o.note).filter((n) => !n.includes("asking")).join()), "the company's private numbers are in no note");
   const n = w.offers.length;
   await run(w);
-  assertEquals(live("k-aina").length + live("k-lim").length, 4, "a second round does not ask for more again");
+  assertEquals(live("k-aina").length + live("k-lim").length, 2, "a second round does not ask for more either");
   assert(w.offers.length >= n);
 });
 
-Deno.test("a raise over the company's ceiling is met below it, without naming it", async () => {
+Deno.test("a person who raises the price over the company's ceiling is met below it, without naming it", async () => {
   const w = world({ floors: {}, bids: { aina: 48000 } });
   const select = w.db.select.bind(w.db);
   w.db.select = (async (t: string, q: string) => t === "procurement_limits" ? [{ target_rm: 45000, max_rm: 49300 }] : select(t, q)) as typeof w.db.select;
+  await run(w);
+  await w.db.rpc("make_offer", { p_candidate: "k-aina", p_side: "solver", p_price_rm: 50000 });   // the owner asks for more, not the agent
   await run(w);
   const last = w.offers.filter((o) => o.candidate_id === "k-aina").at(-1);
   assertEquals([last.side, last.price_rm, last.status], ["client", 48500, "open"]);
