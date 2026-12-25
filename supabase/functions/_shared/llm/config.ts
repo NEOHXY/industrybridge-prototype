@@ -138,14 +138,17 @@ export const JURY: Record<string, ModelRef[]> = {
 
 /**
  * ib:embed (8.8): Gemini first (768 dims, column `embedding`), then ILMU bge-m3
- * (1024 dims, separate column `embedding_bge`, own index). Vectors from the two
- * models are never mixed in one column. Last resort: the caller's keyword scoring.
+ * (1024 dims, separate column `embedding_bge`, own index), then the same bge-m3 at
+ * Cloudflare, for when the ILMU credit is stopped. Vectors of different models are
+ * never mixed in one column; llm-ping {"embed_check":true} compares the two hosts.
+ * Last resort: the caller's keyword scoring.
  * Confidential text (challenge briefs) skips Gemini automatically.
  */
 export interface EmbedModel extends ModelRef { dims: number; column: "embedding" | "embedding_bge" }
 export const EMBED_CHAIN: EmbedModel[] = [
   { provider: "gemini", model: "gemini-embedding-001", dims: 768, column: "embedding", rpm: 100, rpd: 1000 },
   { provider: "ilmu", model: "bge-m3", dims: 1024, column: "embedding_bge" },
+  { provider: "cloudflare", model: "@cf/baai/bge-m3", dims: 1024, column: "embedding_bge" },
 ];
 
 export const ROUTER = {
