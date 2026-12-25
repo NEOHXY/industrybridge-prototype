@@ -161,3 +161,14 @@ Deno.test("website visitors keep their limits; a faked Jira header only reaches 
   const f = jiraSetup({ "jira:*day": AGENT_LIMITS.jira.allDay, visitor: 0 });
   assertEquals((await handleAgentLlm(jiraReq(SITE), f.deps)).status, 429, "the Jira bucket's own cap holds");
 });
+
+Deno.test("JSON is asked for only where the provider can do it, and nothing else of response_format goes through", async () => {
+  const chain = agentChain(), cf = chain.findIndex((m) => m.provider === "cloudflare"), plan: Record<string, number> = {};
+  chain.slice(0, cf).forEach((m) => (plan[m.model] = 500));
+  const { deps, seen } = setup(plan);
+  await (await handleAgentLlm(req({ ...chat, tools: undefined, response_format: { type: "json_object", extra: 1 } }), deps)).text();
+  assertEquals(seen[0].body.response_format, { type: "json_object" });
+  assertEquals("response_format" in seen[cf].body, false);
+  await (await handleAgentLlm(req({ ...chat, response_format: { type: "json_schema" } }), deps)).text();
+  assertEquals("response_format" in seen[cf + 1].body, false);
+});

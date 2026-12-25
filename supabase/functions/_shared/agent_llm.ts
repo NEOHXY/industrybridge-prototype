@@ -3,7 +3,7 @@
 // with no key run our agents: it forwards the request to non-training providers only (Groq, Cloudflare) with our keys,
 // tries the next model when one fails before answering, and caps how much one visitor and everyone together can use.
 // The visitor's own key (BYOK) never comes here: the runtime sends it straight to the router the visitor picked.
-import { chainFor, confidentialOk, type ModelRef, PROVIDERS } from "./llm/config.ts";
+import { callExtra, chainFor, confidentialOk, type ModelRef, PROVIDERS, seatChain } from "./llm/config.ts";
 import type { RouterStore } from "./llm/store.ts";
 
 export const AGENT_LIMITS = {
@@ -73,7 +73,7 @@ export async function visitorLabel(req: Request): Promise<string> {
 
 type Body = {
   model?: string; messages?: unknown[]; tools?: unknown[]; tool_choice?: unknown;
-  stream?: boolean; temperature?: number; max_tokens?: number;
+  stream?: boolean; temperature?: number; max_tokens?: number; response_format?: { type?: string };
 };
 
 /** Checks the request shape. Returns an error message or null. */
@@ -90,9 +90,13 @@ export function checkBody(b: Body): string | null {
 
 /** The agent chain: non-training providers only, whatever config says (confidential briefs pass through here).
  *  Website calls lead with Nebius when NEBIUS_PRIMARY=on and NEBIUS_ZDR=on; the Jira app keeps the old chain. */
-export function agentChain(env: (n: string) => string | undefined = () => undefined, jira = false): ModelRef[] {
-  return chainFor("ib:agent", env, { jira }).filter((m) => confidentialOk(PROVIDERS[m.provider], env));
+export function agentChain(env: (n: string) => string | undefined = () => undefined, jira = false, seat = "", picture = false): ModelRef[] {
+  const chain = chainFor(picture ? "ib:vision" : "ib:agent", env, { jira });   // a question with a picture only goes to models that can see
+  return (seat && !jira ? seatChain(seat, chain, env) : chain).filter((m) => confidentialOk(PROVIDERS[m.provider], env));
 }
+/** The trial's jury asks as "ib-jury/technical", so that each judge answers with its own model there too. */
+const hasPicture = (messages: unknown[]) => messages.some((m) => { const c = (m as { content?: unknown }).content; return Array.isArray(c) && c.some((p) => p?.type === "image_url"); });
+const seatOf = (model: unknown) => /^ib-jury\/([a-z_]{2,20})$/.exec(String(model ?? ""))?.[1] ?? "";
 
 export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<Response> {
   const f = deps.fetch ?? fetch;
@@ -133,7 +137,7 @@ export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<
   }
 
   const tried: string[] = [];
-  const chain = deps.chain ?? agentChain(deps.env, !!jira);
+  const chain = deps.chain ?? agentChain(deps.env, !!jira, seatOf(body!.model), hasPicture(body!.messages!));
   for (let i = 0; i < chain.length; i++) {
     const m = chain[i];
     const p = PROVIDERS[m.provider];
@@ -149,7 +153,8 @@ export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<
       ...(body!.tools?.length ? { tools: body!.tools, tool_choice: body!.tool_choice ?? "auto" } : {}),
       stream: body!.stream === true,
       ...(typeof body!.temperature === "number" ? { temperature: body!.temperature } : {}),
-      max_tokens: Math.min(body!.max_tokens ?? AGENT_LIMITS.maxTokens, AGENT_LIMITS.maxTokens),
+      ...callExtra(p, body!.max_tokens ?? AGENT_LIMITS.maxTokens, AGENT_LIMITS.maxTokens),
+      ...(p.jsonMode && body!.response_format?.type === "json_object" ? { response_format: { type: "json_object" } } : {}),   // the trial and the call on the screen need JSON
     };
     const base = p.baseUrl.replace("{CF_ACCOUNT_ID}", deps.env("CF_ACCOUNT_ID") ?? "");
     const ac = new AbortController();
@@ -186,6 +191,7 @@ export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<
     });
   }
   console.warn("agent-llm: no model answered", tried);
-  // The reasons are upstream status lines (no keys), shown so the developer view can tell quota from a bad request.
-  return err(req, 503, `The agent models are busy right now. Try again in a minute, or add your own key in AI model settings. (${tried.join("; ").slice(0, 600)})`, "unavailable");
+  // The reasons are upstream status lines (no keys, no account ids), shown so the developer view can tell quota from a bad request.
+  const why = tried.join("; ").replace(/\borg[_-][A-Za-z0-9]{6,}/g, "org").slice(0, 600);
+  return err(req, 503, `The agent models are busy right now. Try again in a minute, or add your own key in AI model settings. (${why})`, "unavailable");
 }

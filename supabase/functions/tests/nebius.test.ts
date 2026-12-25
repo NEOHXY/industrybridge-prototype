@@ -65,3 +65,41 @@ Deno.test("agent-llm: website visitor is answered by Nebius, Jira app by the old
   assertEquals(await run({}), "nebius/nvidia/Nemotron-3.5-Super-VL");
   assertEquals(await run({ "x-ib-client": "jira-forge", "x-ib-site": "0123456789abcdef" }), `groq/${CHAINS["ib:agent"][0].model}`);
 });
+
+Deno.test("agent-llm: the trial's judges answer with their own Nebius model; the Jira app cannot ask for a seat", async () => {
+  assertEquals(agentChain(envOf(ON), false, "technical")[0], M.nbQwen);
+  assertEquals(agentChain(envOf(ON), false, "technical").slice(1), agentChain(envOf(ON), false));
+  assertEquals(agentChain(envOf(ON), false, "nobody"), agentChain(envOf(ON), false));
+  assertEquals(agentChain(envOf(ON), true, "technical"), agentChain());
+  assertEquals(agentChain(envOf({ NEBIUS_API_KEY: "nb" }), false, "technical"), agentChain());
+  const seen: { url: string; model: string }[] = [];
+  await handleAgentLlm(new Request("https://x.supabase.co/functions/v1/agent-llm/chat/completions", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: "ib-jury/chair", messages: [{ role: "user", content: "hi" }] }),
+  }), { env: envOf(ON), store: new MemoryStore(), fetch: okFetch(seen), countBrowserCalls: async () => 0 });
+  assertEquals(seen[0].model, M.nbUltra.model);
+});
+
+Deno.test("Nebius models are told not to think first, and have room if they do; other providers get neither", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const f = (async (_u: string, init: RequestInit) => { bodies.push(JSON.parse(init.body as string)); return Response.json({ choices: [{ message: { content: "ok" } }] }); }) as unknown as typeof fetch;
+  await createLlm({ store: new MemoryStore(), env: envOf(ON), fetch: f })({ jobClass: "ib:fast", prompt: "hi", maxTokens: 300 });
+  await createLlm({ store: new MemoryStore(), env: envOf({}), fetch: f })({ jobClass: "ib:fast", prompt: "hi", maxTokens: 300 });
+  assertEquals([bodies[0].reasoning_effort, bodies[0].max_tokens], ["none", 2300]);
+  assertEquals([bodies[1].reasoning_effort, bodies[1].max_tokens], [undefined, 300]);
+});
+
+Deno.test("agent-llm: a question with a picture only goes to models that can see and do not train on it", async () => {
+  const ask = async (env: Record<string, string>, status = 200) => {
+    const seen: { url: string; model: string }[] = [], ok = okFetch(seen);
+    const f = (async (u: string, i: RequestInit) => status === 200 ? ok(u, i) : (await ok(u, i), new Response("Rate limit in organization `org_01abcdefgh`", { status }))) as unknown as typeof fetch;
+    const res = await handleAgentLlm(new Request("https://x.supabase.co/functions/v1/agent-llm/chat/completions", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "user", content: [{ type: "text", text: "hi" }, { type: "image_url", image_url: { url: "data:image/jpeg;base64,/9j/" } }] }] }),
+    }), { env: envOf(env), store: new MemoryStore(), fetch: f, countBrowserCalls: async () => 0 });
+    return { seen, text: await res.text() };
+  };
+  assertEquals((await ask(ON)).seen[0].model, M.nbSuper.model);
+  const free = await ask({}, 429);
+  assertEquals(free.seen.map((s) => s.model), [M.cfGemma.model, M.groqQwen.model]);
+  assert(/busy right now/.test(free.text) && !/org_01/.test(free.text));   // nor does the answer name our account
+});

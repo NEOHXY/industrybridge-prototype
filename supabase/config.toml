@@ -29,6 +29,10 @@ verify_jwt = false
 [functions.voice]
 verify_jwt = false
 
+# A photo becomes the first draft of a problem: the trial has no login; it limits calls per visitor itself and saves nothing.
+[functions.photo-brief]
+verify_jwt = false
+
 # Jira Automation calls it with its own token; the shortlist page sends a signed client link. The function checks both.
 [functions.jira-bridge]
 verify_jwt = false

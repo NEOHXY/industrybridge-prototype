@@ -5,6 +5,8 @@ import { MemoryStore } from "../_shared/llm/store.ts";
 import { MemoryJobsStore, runWorker } from "../_shared/agents/framework.ts";
 import { AGENTS } from "../_shared/agents/registry.ts";
 import type { Db } from "../_shared/db.ts";
+import { JURY, JURY_NEBIUS } from "../_shared/llm/config.ts";
+import type { WatchEvent } from "../_shared/watch.ts";
 
 const KEYS: Record<string, string> = {
   GROQ_API_KEY: "k", GEMINI_API_KEY: "k", CF_API_TOKEN: "k", CF_ACCOUNT_ID: "a", ILMU_API_KEY: "k", MISTRAL_API_KEY: "k", OPENROUTER_API_KEY: "k",
@@ -31,7 +33,8 @@ function juryFetch(seen: any[], fail: string[] = []) {
     return Response.json({ choices: [{ message: { content: JSON.stringify(out) } }] });
   }) as unknown as typeof fetch;
 }
-function fakeDb(isPublic: boolean) {
+function fakeDb(isPublic: boolean, off: (events: WatchEvent[]) => string[] = () => []) {
+  const lines: WatchEvent[] = [], ended: string[] = [];
   const inserts: { table: string; rows: any }[] = [];
   const db = {
     async select(table: string): Promise<any[]> {
@@ -41,18 +44,24 @@ function fakeDb(isPublic: boolean) {
     },
     async insert(table: string, rows: unknown): Promise<any[]> { inserts.push({ table, rows }); return table === "scores" ? [{ id: "score1" }] : []; },
     async update() {},
-    async rpc() { return null as any; },
+    async rpc(fn: string, args: any) {
+      if (fn === "watch_add") { lines.push(...args.p_events); return off(lines) as any; }
+      if (fn === "watch_end") ended.push(args.p_run);
+      return null as any;
+    },
   } as unknown as Db;
-  return { db, inserts };
+  return { db, inserts, lines, ended };
 }
-async function runJob(isPublic: boolean, fail: string[] = []) {
+interface Opts { fail?: string[]; keys?: Record<string, string>; watch?: string; off?: (events: WatchEvent[]) => string[]; attempts?: number }
+async function runJob(isPublic: boolean, fail: string[] = [], o: Opts = {}) {
   const seen: any[] = [];
-  const { db, inserts } = fakeDb(isPublic);
+  const { db, inserts, lines, ended } = fakeDb(isPublic, o.off);
   const jobs = new MemoryJobsStore();
-  jobs.enqueue("jury.panel", { submission_id: SUB });
-  const llm = createLlm({ store: new MemoryStore(), env: (k) => KEYS[k], fetch: juryFetch(seen, fail) });
+  jobs.enqueue("jury.panel", { submission_id: SUB, ...(o.watch ? { watch: o.watch } : {}) });
+  if (o.attempts) jobs.jobs[0].attempts = o.attempts;
+  const llm = createLlm({ store: new MemoryStore(), env: (k) => ({ ...KEYS, ...o.keys })[k], fetch: juryFetch(seen, fail) });
   const [r] = await runWorker({ jobs, llm, agents: AGENTS, db });
-  return { r, seen, inserts, run: jobs.runs[0] as any };
+  return { r, seen, inserts, lines, ended, run: jobs.runs[0] as any, review: inserts.find((i) => i.table === "ai_jury_reviews")?.rows };
 }
 
 Deno.test("jury: 5 judges + debate + chair; consensus saved as an AI score, review saved with dissent", async () => {
@@ -101,4 +110,77 @@ Deno.test("jury: a provider outage moves judges to substitutes; fewer than 3 jud
   const bad = await runJob(true, ["groq", "cloudflare", "googleapis", "mistral", "ilmu", "openrouter"]);
   assertEquals(bad.r.status, "queued");
   assert(bad.r.error!.includes("judges answered"));
+});
+
+// ---------- the same jury on Nebius Token Factory ----------
+const NEBIUS = { NEBIUS_API_KEY: "nb", NEBIUS_PRIMARY: "on", NEBIUS_ZDR: "on" };
+
+Deno.test("jury on Nebius: five makers, one model per seat, the Malaysian judge on ILMU, the free models behind them", async () => {
+  const { review, seen } = await runJob(true, [], { keys: NEBIUS });
+  const by = Object.fromEntries(review.judges.map((x: any) => [x.judge, x]));
+  for (const seat of ["sponsor", "technical", "ux", "social_impact"]) assertEquals([by[seat].provider, by[seat].model, by[seat].substitute], ["nebius", JURY_NEBIUS[seat]!.model, false]);
+  assertEquals(by.local_relevance.provider, "ilmu");
+  assertEquals(review.verdict.chair_model, JURY_NEBIUS.chair!.model);
+  assertEquals(new Set(Object.values(JURY_NEBIUS).map((m) => m!.model)).size, 5);
+  assert(seen.filter((s) => /nebius/.test(s.url)).every((s) => s.url.startsWith("https://api.tokenfactory.nebius.com/v1/")));   // directly, no router in between
+  const down = await runJob(true, ["nebius"], { keys: NEBIUS });
+  const back = Object.fromEntries(down.review.judges.map((x: any) => [x.judge, x]));
+  assertEquals([back.sponsor.model, back.sponsor.substitute], [JURY.sponsor[0].model, true]);
+});
+
+Deno.test("jury on Nebius: a private entry waits for Zero Data Retention; without NEBIUS_PRIMARY nothing changes", async () => {
+  const noZdr = await runJob(false, [], { keys: { NEBIUS_API_KEY: "nb", NEBIUS_PRIMARY: "on" } });
+  assert(noZdr.seen.every((s) => !/nebius/.test(s.url)));
+  const zdr = await runJob(false, [], { keys: NEBIUS });
+  assert(zdr.seen.some((s) => /nebius/.test(s.url)));
+  const off = await runJob(true, [], { keys: { NEBIUS_API_KEY: "nb" } });
+  assert(off.seen.every((s) => !/nebius/.test(s.url)));
+});
+
+// ---------- watched ----------
+const texts = (l: WatchEvent[], agent: string) => l.filter((e) => e.agent === agent && e.kind !== "agent").map((e) => `${e.state}: ${e.text}`);
+
+Deno.test("jury watched: a line for every step, with scores and models, without a word of the entry", async () => {
+  const { r, lines, ended, review } = await runJob(true, [], { watch: "r1" });
+  assertEquals([r.status, ended], ["done", ["r1"]]);
+  assertEquals(texts(lines, "technical"), ["doing: Reads the entry alone", "done: Gave 8 of 30", "doing: Reads what the other judges wrote", "done: Heard the others and stayed at 8 of 30"]);
+  assertEquals(texts(lines, "chair"), ["doing: Weighs 5 opinions", "done: Says advance, 20 of 30", "done: Kept 1 other opinion in the verdict"]);
+  assertEquals(lines.filter((e) => e.kind === "agent" && e.agent === "chair").map((e) => e.state), ["doing", "done"]);
+  assert(lines.every((e) => e.name && (e.agent === "chair" ? !e.parent : e.parent === "chair")));
+  assert(lines.find((e) => e.agent === "ux" && e.state === "done" && e.kind === "model")!.model);
+  assert(!/FloodWatch|Sensors|IGNORE|No working demo|Strong idea/.test(JSON.stringify(lines)));
+  assert(!("turned_off" in review.verdict));
+});
+
+Deno.test("jury: a judge turned off before it starts is never asked", async () => {
+  const { review, seen, lines } = await runJob(true, [], { watch: "r1", off: () => ["ux"] });
+  assert(!seen.some((s) => /UX designer/.test(s.sys)));
+  assertEquals(review.judges.map((j: any) => j.judge), ["sponsor", "technical", "social_impact", "local_relevance"]);
+  assertEquals([review.verdict.turned_off, review.verdict.missing_judges], [["ux"], []]);
+  assertEquals(texts(lines, "ux"), ["off: Turned off: its score does not count"]);
+});
+
+Deno.test("jury: a judge turned off after it gave a score does not count, and the others never read it", async () => {
+  const { review, seen } = await runJob(true, [], { watch: "r1", off: (l) => l.some((e) => e.agent === "technical" && /Gave/.test(e.text ?? "")) ? ["technical"] : [] });
+  assertEquals(review.debate.map((d: any) => d.judge).includes("technical"), false);
+  assertEquals(review.verdict.dissent, []);
+  assert(seen.filter((s) => /first notes|You chair/.test(s.sys)).every((s) => !/technical: /.test(s.sys)));
+});
+
+Deno.test("jury: without the chair there is no verdict and no second try, whenever it is turned off", async () => {
+  for (const when of [/Reads the entry/, /Heard the others/, /Weighs/]) {
+    const { r, inserts, run, lines, ended } = await runJob(true, [], { watch: "r1", off: (l) => l.some((e) => when.test(e.text ?? "")) ? ["chair"] : [] });
+    assertEquals([r.status, inserts.length, run.output.stopped, ended], ["done", 0, true, ["r1"]]);
+    assertEquals(texts(lines, "chair").at(-1), "off: Stopped: there is no verdict");
+  }
+});
+
+Deno.test("jury watched: busy models say that it starts again; after the last try the run ends", async () => {
+  const all = ["groq", "cloudflare", "googleapis", "ilmu", "openrouter"];
+  const first = await runJob(true, all, { watch: "r1" });
+  assertEquals([first.r.status, first.ended], ["queued", []]);
+  assert(/starts again/.test(texts(first.lines, "chair").at(-1)!));
+  const last = await runJob(true, all, { watch: "r1", attempts: 2 });
+  assertEquals([last.r.status, last.ended], ["failed", ["r1"]]);
+  assert(/ask again later/.test(texts(last.lines, "chair").at(-1)!));
 });
